@@ -4,8 +4,8 @@
 //   战场遗留 ← 阵亡、落箭、法球 / 龙焰 / 陨石落点、胜负，一直留在地上，每天零点清场；开页时用当天分钟 K 线预铺
 //   攻城部队 ← 近 1 小时涨跌：持续上涨 → 人族推攻城锤、扛云梯去攻兽族要塞；持续下跌 → 兽族拉投石车、赶巨兽攻人族城堡
 //   城堡受损 ← 24 小时涨跌：跌得越多人族城堡越残破（涨 → 兽族要塞），跌穿阈值 → 城破
-import { clamp, lerp, rand, TAU } from './battle.js?v=cbda2dc6';
-import { t as tr, fmtUsd } from './i18n.js?v=cbda2dc6';
+import { clamp, lerp, rand, TAU } from './battle.js?v=460cc238';
+import { t as tr, fmtUsd } from './i18n.js?v=460cc238';
 
 const FORT_V = '1', BASE = './assets/fort/';
 const SOLD = 44; // 士兵站立时的像素高度（scaleAt=1、us=1）
@@ -112,10 +112,12 @@ export function drawWalls(b, dt) {
   const fx0 = b.W * clamp(0.5 + (b.front - 0.5) * 1.5, 0.15, 0.85), amb = mix(0xffffff, b.amb || 0xffffff, 0.45);
   for (const V of [...F.walls.values()]) {
     const dir = V.side === 'blue' ? -1 : 1, base = V.side === 'blue' ? b.baseL : b.baseR, age = now - V.born, end = V.endT != null ? now - V.endT : 0;
-    if (V.st === 'up' || V.x == null) {
-      const gap = 16 * us + Math.pow(Math.min(V.d / 0.01, 1), 0.7) * Math.abs(fx0 - base) * 0.82, tx = fx0 + dir * gap;
-      V.x = V.x == null ? tx : V.x + (tx - V.x) * (1 - Math.exp(-dt * 1.5));
+    // 城墙立起时按「离现价多远」定好位置，之后钉在地上不再移动（前线推过来 = 价格逼近这道墙）；按战场宽度的比例记，窗口缩放时跟着缩放
+    if (V.u == null) {
+      const gap = 16 * us + Math.pow(Math.min(V.d / 0.01, 1), 0.7) * Math.abs(fx0 - base) * 0.82;
+      V.u = clamp((fx0 + dir * gap) / b.W, 0.06, 0.94);
     }
+    V.x = V.u * b.W;
     let a = 1, rise = smooth(clamp(age / 0.7, 0, 1)), tint = amb, look = V.dmg >= 0.45 ? 'b' : 'a';
     if (V.st === 'eaten') { look = 'c'; rise = 1; a = end < 10 ? 1 : 1 - (end - 10) / 2; }
     else if (V.st === 'pulled') { a = 1 - end / 1.6; tint = mix(amb, 0x9fc0ff, clamp(end * 2, 0, 1)); }
