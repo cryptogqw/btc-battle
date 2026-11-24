@@ -317,6 +317,33 @@ export class WarMusic {
     const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.35 + k * 0.35, t + 0.005); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
     o.connect(og); o.start(t); o.stop(t + 0.45); this._out(og, 'sfx', 0.2);
   }
+  crumble(tier = 2, t = this.ctx.currentTime + 0.01) { // 城墙倒塌：石块崩裂的脆响 + 低沉的轰隆 + 一串碎石滚落
+    const c = this.ctx, k = clamp((tier - 1) / 2, 0, 1);
+    const nz = this._noiseSrc(t, 1.4), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(300, t + 1.1); bp.Q.value = 0.8;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 + 0.3 * k, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    nz.connect(bp).connect(g); this._out(g, 'sfx', 0.35);
+    this.boom(2 + k * 2.5, t + 0.04);
+    for (let i = 0; i < 7 + k * 6; i++) { // 碎石：短促的随机敲击
+      const tt = t + 0.15 + Math.random() * (0.9 + k * 0.6), n2 = this._noiseSrc(tt, 0.08), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500 + Math.random() * 1800; f.Q.value = 3;
+      const g2 = c.createGain(); g2.gain.setValueAtTime(0.25 * Math.random() + 0.08, tt); g2.gain.exponentialRampToValueAtTime(0.0001, tt + 0.07);
+      n2.connect(f).connect(g2); this._out(g2, 'sfx', 0.2);
+    }
+  }
+  vanish(t = this.ctx.currentTime + 0.01) { // 撤墙：一阵向下滑落的空灵风声（虚影消散）
+    const c = this.ctx, nz = this._noiseSrc(t, 1.2), hp = c.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.setValueAtTime(2600, t); hp.frequency.exponentialRampToValueAtTime(500, t + 1.0); hp.Q.value = 2.5;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    nz.connect(hp).connect(g); this._out(g, 'sfx', 0.7);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(330, t + 0.9);
+    const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.05, t + 0.08); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+    o.connect(og); o.start(t); o.stop(t + 1); this._out(og, 'sfx', 0.8);
+  }
+  castleFall(side, t = this.ctx.currentTime + 0.02) { // 城破：连续的倒塌巨响 + 长时间轰鸣 + 镲；进攻方号角
+    this.crumble(3, t); this.crumble(3, t + 0.55); this.boom(5.5, t + 0.2);
+    const c = this.ctx, dur = 3.5, n = this._noiseSrc(t, dur), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(lp).connect(g); this._out(g, 'sfx', 0.4);
+    if (this.musicOn) { this.cymbal(t + 0.2, 3, 1); this.brass(t + 0.9, side === 'blue' ? 57 : 50, 1.4, 1, side === 'blue' ? 45 : 62); }
+  }
   fanfare(side, t = this.ctx.currentTime + 0.05) { // 胜利号角
     const third = side === 'blue' ? 66 : 65; // 蓝军 D 大调（光明），红军 D 小调（肃杀）
     const seq = [[62, 0, 0.16], [62, 0.18, 0.16], [62, 0.36, 0.16], [third, 0.54, 0.4], [69, 0.98, 0.4], [74, 1.42, 1.6]];
@@ -476,5 +503,8 @@ export class AudioController {
   }
   rain(level) { if (this.engine) this.engine.setRain(this._sfx ? level : 0); }
   fanfare(side) { if (this.engine && this.engine.musicOn && this.running) this.engine.fanfare(side); }
+  crumble(tier) { if (this._sfx && this._gate('crumble', 400)) this.engine.crumble(tier); }
+  vanish() { if (this._sfx && this._gate('vanish', 700)) this.engine.vanish(); }
+  castleFall(side) { if (this._sfx) this.engine.castleFall(side); }
   surge(side) { if (this.engine && this.engine.musicOn && this.running) this.engine.surgeHit(side); }
 }

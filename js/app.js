@@ -1,10 +1,12 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinanceAggTrades } from './feeds.js?v=cf5b9bb6';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=cf5b9bb6';
-import { GLBattle } from './battle-gl.js?v=cf5b9bb6';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=cf5b9bb6';
-import { AudioController } from './music.js?v=cf5b9bb6';
-import { skyState } from './daynight.js?v=cf5b9bb6';
-import { initChat } from './chat.js?v=cf5b9bb6';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=cbda2dc6';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=cbda2dc6';
+import { GLBattle } from './battle-gl.js?v=cbda2dc6';
+import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=cbda2dc6';
+import { AudioController } from './music.js?v=cbda2dc6';
+import { skyState } from './daynight.js?v=cbda2dc6';
+import { initChat } from './chat.js?v=cbda2dc6';
+import { WallTracker } from './walls.js?v=cbda2dc6';
+import { Chronicle, renderReport } from './chronicle.js?v=cbda2dc6';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -65,7 +67,29 @@ const S = {
   big: [], bigFrom: 0, bigLoading: false, lastAggId: 0,
   since: 0, liveSec: null, bfGen: 0, // since: 统计窗口最早的完整秒；liveSec: 本次连接首笔实时成交所在秒
 };
+const WT = new WallTracker(); window.__walls = WT; // 盘口城墙（调试用）
+const CH = new Chronicle(); window.__chr = CH; // 战场编年：分钟线、事件统计、每日战报
+// 切币 / 开页：读当天记录、拉当天分钟线 → 预铺战场遗留；有昨天没看过的战报就弹出来
+function startChronicle() {
+  const m = M, c = coin;
+  battle.clearMemory(); S.siege = null; battle.setSiege({ side: null, k: 0 });
+  CH.start(c, m.binance ? (t) => fetchBinance1m(m, fm.binanceHost || 0, t) : null).then((bars) => {
+    if (c !== coin) return;
+    if (bars && bars.length) battle.seedMemory(bars, S.volK || 1, CH.day + c);
+    const y = CH.yesterday(); if (y) setTimeout(() => { if (c === coin) showReport(y, true); }, 5000);
+  });
+}
+const repEl = $('report');
+function showReport(day, auto) {
+  if (!repEl) return;
+  renderReport(repEl, CH.report(day), T, fmtP);
+  if (day !== CH.day) CH.markShown(day);
+  clearTimeout(showReport.tm); if (auto) showReport.tm = setTimeout(() => repEl.querySelector('.rep-x')?.click(), 25000);
+}
+if (repEl) repEl.addEventListener('click', (e) => { if (e.target === repEl) repEl.querySelector('.rep-x')?.click(); });
+const repTog = $('repTog'); if (repTog) repTog.onclick = () => (repEl.hidden ? showReport(CH.day) : repEl.querySelector('.rep-x')?.click());
 function resetStats() {
+  WT.reset();
   for (const b of S.buckets) { b.sec = 0; b.b = b.s = b.bu = b.su = b.n = 0; }
   for (const x of S.px) { x.sec = 0; x.p = 0; } S.tickDir = 0;
   S.book = null; S.last = 0; S.shownStr = ''; S.open24h = 0; S.hi = 0;
@@ -128,6 +152,7 @@ function onTrade(t, src) {
     }
   }
   if (t.id) S.lastAggId = t.id;
+  WT.onTrade(t.price, usd, t.side); CH.onTrade(t.price, usd);
   if (t.side === 'buy') { bk.b += t.qty; bk.bu += usd; } else { bk.s += t.qty; bk.su += usd; }
   bk.n++;
   if (S.last && t.price !== S.last) { S.tickDir = t.price > S.last ? 1 : -1; audio.tick(S.tickDir); } // 价格每跳一下 → 旋律走一步
@@ -305,6 +330,7 @@ async function setCoin(id, { push = true, first = false } = {}) {
   document.title = T('title', m.base);
   requestAnimationFrame(fitHeader);
   fm.start(sel.value, m);
+  startChronicle();
 }
 tabs.forEach(b => b.onclick = () => setCoin(b.dataset.coin === 'cur' ? coin : b.dataset.coin));
 window.addEventListener('popstate', () => setCoin(new URLSearchParams(location.search).get('coin') || 'btc', { push: false }));
@@ -479,7 +505,12 @@ function showBanner(html, cls, ms = 2200, force = false) {
 battle.onCast = (side, kind, mini) => audio.cast(side, kind, mini); // 法师施法 / 飞龙喷火
 battle.onBoom = (side, power) => audio.boom(power); // 法球 / 火球落地
 battle.onWeather = (ev, delay) => audio.weather(ev, delay); // 雷声、火山轰鸣、圣光钟声
-battle.onWhale = (side, usd) => (audio.whale(side), showBanner(T('whale', side === 'blue', fmtUsd(usd)), side, 2600, true));
+battle.onWhale = (side, usd) => (audio.whale(side), CH.add('whales', side), showBanner(T('whale', side === 'blue', fmtUsd(usd)), side, 2600, true));
+battle.onCastleFall = (side) => { // 城破：镜头扫过去、巨响、横幅
+  CH.add('falls', side); audio.castleFall(side);
+  showBanner(T(side === 'blue' ? 'fallB' : 'fallR'), (side === 'blue' ? 'red' : 'blue') + ' victory', 3600, true);
+  if (battle.gl) { battle.camEv = { type: 'fall', side, t0: battle.rt || 0 }; battle.shake = Math.max(battle.shake, 14); battle.celebrate && (battle.celebrateT = 3, battle.celebrateSide = side === 'blue' ? 'red' : 'blue'); }
+};
 
 // ---------- 战力 & 刷新 ----------
 let smoothS = 0, musicI = 0.15, musicBpm = 80, musicMood = 0;
@@ -500,6 +531,28 @@ function updateWxChip(ratio, ch120) {
   else if (night) k = 'clearN';
   const html = `${T('wx_' + k)}<small>${d}</small>`;
   if (wxChip.dataset.h !== html) { wxChip.innerHTML = html; wxChip.dataset.h = html; wxChip.className = 'wx-chip wx-' + k; }
+}
+// 演示：?fort=demo 按固定剧本演一遍（城墙被吃 / 撤墙 / 攻城 / 城堡受损 / 城破），不看真实行情
+const FORT_DEMO = params.get('fort') === 'demo';
+if (FORT_DEMO) CH.off = true; // 演示不计入战报
+function fortDemo() {
+  const t = (Date.now() / 1000) % 80, cyc = Math.floor(Date.now() / 80000), id = (n) => n + cyc;
+  const hot = t > 8 && t < 20, dmg = hot ? Math.min(1, (t - 8) / 10) : 0;
+  const W = [{ id: id('b1'), side: 'blue', d: 0.0035, tier: 1 }, { id: id('b3'), side: 'blue', d: 0.0075, tier: 3 },
+    { id: id('r2'), side: 'red', d: 0.002 * Math.max(0, 1 - t / 10), tier: 2, dmg, hot }, { id: id('r3'), side: 'red', d: 0.006, tier: 3 }];
+  battle.setWalls(W.filter((w) => !(w.id === id('r2') && t >= 20) && !(w.id === id('b1') && t >= 30)).map((w) => ({ dmg: 0, hot: false, usd: 1e6 * w.tier, st: 'up', ...w })));
+  if (t >= 20 && !fortDemo.e1) { fortDemo.e1 = true; onWallEvent({ type: 'eaten', side: 'red', usd: 2.4e6, id: id('r2') }); }
+  if (t >= 30 && !fortDemo.e2) { fortDemo.e2 = true; onWallEvent({ type: 'pulled', side: 'blue', usd: 8e5, id: id('b1') }); }
+  if (t < 5) fortDemo.e1 = fortDemo.e2 = false;
+  battle.setSiege(t < 40 ? { side: 'blue', k: 0.9 } : { side: 'red', k: 1 });
+  if (!fortDemo.init) { fortDemo.init = true; battle.setCastle({ blue: 0, red: 0 }); }
+  const r = t < 40 ? t / 40 * 1.1 : 0, b = t >= 40 ? (t - 40) / 30 * 1.1 : 0; battle.setCastle({ blue: b, red: r });
+}
+function onWallEvent(e) {
+  CH.add(e.type, e.side);
+  if (!battle.wallEvent(e)) return; // 战场上没显示的墙（不是最大的两道）只计数
+  if (e.type === 'eaten') { audio.crumble(e.usd >= CF.th.heavy * 6 ? 3 : 2); if (e.usd >= CF.th.heavy * 6) showBanner(T('wallBig', e.side === 'blue', fmtUsd(e.usd)), e.side === 'blue' ? 'red' : 'blue', 2600); }
+  else audio.vanish();
 }
 function refresh() {
   const C = M.base;
@@ -524,6 +577,9 @@ function refresh() {
     $('bb').textContent = fmtP(d.bb); $('ba').textContent = fmtP(d.ba); $('spr').textContent = fmtP(d.ba - d.bb); // 按该币价格精度（PEPE 等低价币不再显示 0.00）
   }
   if (!document.hidden) { drawDepth(d); drawFlow(); } // 后台标签页不画小图表
+  // 盘口城墙：大额挂单墙 → 战场上的城墙（被吃掉 → 倒塌；没碰到就消失 → 撤墙）
+  if (FORT_DEMO) fortDemo();
+  else if (d && d.cover >= 0.005) { battle.setWalls(WT.update(S.book, d.mid, d.bb, d.ba, CF.th, S.volK || 1)); for (const e of WT.take()) onWallEvent(e); }
 
   // ===== 战力模型（全部来自实时行情，无随机）=====
   // 价格涨跌占 50%：10 秒 25% + 1 分钟 25%；吃单 30%；挂单 20%
@@ -531,6 +587,7 @@ function refresh() {
   // 归一化尺度：BTC 1、ETH 1.5；其它币按 24h 振幅放宽（山寨币波动大，避免一点小波动就打满）
   const rng = S.hi && S.lo && S.last ? (S.hi - S.lo) / S.last : 0.06;
   const k = coin === 'btc' ? 1 : coin === 'eth' ? 1.5 : Math.min(5, Math.max(1.5, rng / 0.03));
+  S.volK = k;
   const p10 = Math.tanh(ch10 / (0.03 * k)), p60 = Math.tanh(ch60 / (0.10 * k));
   const raw = 0.25 * p10 + 0.25 * p60 + 0.15 * i10 + 0.15 * i60 + 0.2 * ib;
   smoothS = smoothS * 0.6 + raw * 0.4;
@@ -562,6 +619,19 @@ function refresh() {
     glory: smoothstep(0.4, 0.75, mDir), fog: cov >= 30 ? smoothstep(0.2, 0.06, act) : 0, tone: Math.tanh(ch24 / (3 * k)),
   });
   audio.rain(battle.wxv ? battle.wxv.storm : 0);
+  // ===== 攻城与城堡（同样来自实时行情）=====
+  // 近 1 小时持续上涨 → 人族攻城（兽族要塞）；持续下跌 → 兽族攻城；24 小时涨跌 → 城堡受损程度，超过 5%（按币种波动放宽）→ 城破
+  const ch1h = FORT_DEMO ? null : CH.ch(60);
+  if (ch1h != null) {
+    const mg = Math.abs(ch1h) / k, dir = ch1h > 0 ? 'blue' : 'red';
+    let sg = S.siege || null;
+    if (sg && (dir !== sg || mg < 0.55)) sg = null; // 1 小时涨跌超过 0.9% 开始攻城，回落到 0.55% 以下撤军（BTC；其它币按波动放宽）
+    if (!sg && mg >= 0.9) sg = dir;
+    if (sg !== (S.siege || null)) { S.siege = sg; if (sg) { CH.add('sieges', sg); showBanner(T(sg === 'blue' ? 'siegeB' : 'siegeR'), sg, 2800); } }
+    battle.setSiege({ side: sg, k: sg ? Math.min(1, Math.max(0.15, (mg - 0.55) / 1.2)) : 0 });
+  }
+  if (S.open24h && S.last && !FORT_DEMO) battle.setCastle({ blue: Math.max(0, -ch24 / (5 * k)), red: Math.max(0, ch24 / (5 * k)) });
+  const rolled = CH.tick(); if (rolled) { showReport(rolled, true); battle.clearMemory(); } // 零点：弹出昨天的战报、清理战场
   updateWxChip(volRatio, ch120);
   S.dbg = { musicI, musicBpm, musicMood, t: Date.now(), price: S.last, ch10, ch60, p10, p60, i10, i60, ib, raw, s: smoothS, front: battle.front, target: battle.frontTarget, actB: w10.bu / ref, actR: w10.su / ref, w10, w60, w300, coin, th: CF.th };
   const pc = (v) => `<b class="${v >= 0 ? 'c-blue' : 'c-red'}">${v >= 0 ? '+' : ''}${v.toFixed(3)}%</b>`;
@@ -590,7 +660,7 @@ function refresh() {
   // 胜利：持续压制
   const held = surge ? (Date.now() - S.surgeSince) / 1000 : 0;
   if (surge && held >= VICTORY_SEC && S.wonFor !== surge) {
-    S.wonFor = surge; battle.celebrate(surge); audio.fanfare(surge);
+    S.wonFor = surge; battle.celebrate(surge); audio.fanfare(surge); CH.add('wins', surge);
     showBanner(surge === 'blue' ? T('winB', VICTORY_SEC) : T('winR', VICTORY_SEC), surge + ' victory', 3200, true);
   }
   $('streak').textContent = surge ? T('streak', surge === 'blue', Math.floor(held), held >= VICTORY_SEC) : '';

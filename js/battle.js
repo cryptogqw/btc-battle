@@ -1,5 +1,5 @@
 // 战场动画：Canvas 2D，蓝军（多）在左，红军（空）在右
-import { t as tr, fmtUsd } from './i18n.js?v=cf5b9bb6';
+import { t as tr, fmtUsd } from './i18n.js?v=cbda2dc6';
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -190,6 +190,13 @@ export class Battle {
   setWeather(w) { this.wxT = w; }
   /** 镜头跟随前线（仅 WebGL 版） */
   setCamFollow(on) { this.camFollow = !!on; }
+  // 盘口城墙 / 攻城 / 城堡受损 / 战场记忆：只有 WebGL 版画（battle-gl.js），经典版忽略
+  setWalls(w) { this.walls = w; }
+  wallEvent() {}
+  setSiege() {}
+  setCastle() {}
+  seedMemory() {}
+  clearMemory() {}
   reset() {
     this.bullets = []; this.shells = []; this.parts = []; this.texts = []; this.queue = []; this.rings = [];
     this.pending = { blue: 0, red: 0 }; this.front = this.frontTarget = 0.5; this.surge = null;
@@ -461,7 +468,8 @@ export class Battle {
     // 粒子
     for (const p of this.parts) {
       p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.type === 'spark' || p.type === 'debris') { p.vy += 320 * dt; p.vx *= 0.985; }
+      if (p.type === 'spark' || p.type === 'debris' || p.type === 'chunk') { p.vy += 320 * dt; p.vx *= 0.985; }
+      if (p.type === 'chunk') { p.rot += p.vr * dt; if (p.y > p.gy) { p.y = p.gy; p.vy *= -0.25; p.vx *= 0.5; p.vr *= 0.4; } }
       if (p.type === 'debris') { p.rot += p.vr * dt; if (p.y > this.H) p.life = 0; }
     }
     this.parts = this.parts.filter(p => p.life > 0);

@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=cf5b9bb6';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=cbda2dc6';
 
 
 export const SOURCES = {
@@ -259,6 +259,19 @@ export async function fetchBinance1s(m, hostIdx = 0, limit = 300) {
     try {
       const k = await binFetch(`${host}/api/v3/klines?symbol=${m.binance}&interval=1s&limit=${limit}`, 2, 6000);
       return k.map(x => ({ t: x[0], c: +x[4], v: +x[5], q: +x[7], n: x[8], tb: +x[9], tbq: +x[10] }));
+    } catch (e) { if (e.rate) return null; }
+  }
+  return null;
+}
+
+// Binance 1 分钟 K 线（从 startMs 起最多 1000 根），用于战场编年（攻城、战场遗留、每日战报）
+// 返回 [{ t: 开盘毫秒, o, h, l, c, v: 成交额(计价币) }]
+export async function fetchBinance1m(m, hostIdx = 0, startMs) {
+  const hosts = [BINANCE_HOSTS[hostIdx].rest, ...BINANCE_HOSTS.map(h => h.rest)].filter((v, i, a) => a.indexOf(v) === i);
+  for (const host of hosts) {
+    try {
+      const k = await binFetch(`${host}/api/v3/klines?symbol=${m.binance}&interval=1m&startTime=${startMs}&limit=1000`, 2, 8000);
+      return k.map(x => ({ t: x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[7] }));
     } catch (e) { if (e.rate) return null; }
   }
   return null;

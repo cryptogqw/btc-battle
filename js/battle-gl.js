@@ -1,11 +1,12 @@
 // 战场动画 WebGL 版（PixiJS）：模拟逻辑完全沿用 battle.js 的 Battle（前线、兵力、炮弹、爆炸都由行情驱动），这里只负责绘制。绘制。
 // 奇幻战场：人族（蓝金，左）对兽族（红黑，右），步兵/弓兵/骑兵为手绘精灵；背景为手绘场景图（昼夜见 daynight.js），加载前/失败时用 fantasy-art.js 程序绘制。
 // PixiJS 按需动态加载；加载失败、WebGL 不可用或显卡上下文丢失时自动退回经典 Canvas 2D 版；?fx=classic 强制经典版。
-import { Battle, COL, colOf, clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=cf5b9bb6';
-import { t as tr } from './i18n.js?v=cf5b9bb6';
-import { drawSkyGround, drawFarLayer, drawNearLayer, drawForeground, towerTex } from './fantasy-art.js?v=cf5b9bb6';
-import { skyState, moonPhase, moonCanvas, moonLit, sunTex, raysTex, duskTex } from './daynight.js?v=cf5b9bb6';
-import { wxStep, wxMul, drawWeather, beamTex } from './weather.js?v=cf5b9bb6';
+import { Battle, COL, colOf, clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=cbda2dc6';
+import { t as tr } from './i18n.js?v=cbda2dc6';
+import { drawSkyGround, drawFarLayer, drawNearLayer, drawForeground, towerTex } from './fantasy-art.js?v=cbda2dc6';
+import { skyState, moonPhase, moonCanvas, moonLit, sunTex, raysTex, duskTex } from './daynight.js?v=cbda2dc6';
+import { wxStep, wxMul, drawWeather, beamTex } from './weather.js?v=cbda2dc6';
+import { fortScene, loadFort, drawWalls, wallEvent, drawMemory, memStamp, memSeed, memClear, drawSiege, setCastle, drawCastle, flagState } from './fort-gl.js?v=cbda2dc6';
 
 const ASSET_V = '6';
 // 手绘（ChatGPT）新素材：覆盖对应阵营的兵种；ONLY 表示该阵营暂时只显示这个兵种（其余兵种的新素材画好前，避免两种画风混在一起）
@@ -19,6 +20,7 @@ const BG_LIGHTS = [
   { x: 1480, y: 330, r: 55, c: 0xff5020 }, { x: 1150, y: 418, r: 34, c: 0xff5a20 }, { x: 548, y: 420, r: 26, c: 0xffd48a, cas: 1 }, { x: 330, y: 200, r: 60, c: 0xffd48a, cas: 1 }, { x: 220, y: 280, r: 60, c: 0xffd48a, cas: 1 }, { x: 470, y: 300, r: 50, c: 0xffd48a, cas: 1 },
 ];
 // 城堡上插的军旗（原图像素坐标：旗杆底部；第三个数是大小）
+const WHITE_PT = { blue: [262, 196, 0.9], red: [1092, 232, 0.9] }; // 城破后白旗插在废墟里最高的断塔上（原图坐标）
 const CASTLE_FLAGS = {
   blue: [[168, 200, 0.8], [442, 150, 1], [497, 217, 0.8], [590, 248, 0.75]],
   red: [[1145, 186, 1], [1055, 224, 0.85], [1270, 254, 0.8], [1490, 304, 0.75]],
@@ -31,7 +33,7 @@ const QUALITY = { 2: { res: 2, parts: 600, stars: 110, rays2: 1, wash: 1, rays: 
   1: { res: 1.5, parts: 320, stars: 70, rays2: 0, wash: 0, rays: 1, vig: 1, tint: 1, march: 1 },
   0: { res: 1, parts: 160, stars: 40, rays2: 0, wash: 0, rays: 0, vig: 0, tint: 0, march: 0.5 } };
 const QPARAM = { low: 0, mid: 1, high: 2 }[new URLSearchParams(location.search).get('q')]; // 精灵像素 → 战场单位（sc=1 时）
-const PIXI_URL = './vendor/pixi.js?v=cf5b9bb6';
+const PIXI_URL = './vendor/pixi.js?v=cbda2dc6';
 
 // ---------- 小工具 ----------
 function rng32(seed) { // 固定种子随机数：同一屏幕尺寸下背景每次生成都一样，窗口缩放时不会“换一座城”
@@ -196,6 +198,7 @@ export class GLBattle extends Battle {
     this.gl = true;
     this._loadUnits().catch((e) => console.warn('写实单位贴图加载失败，沿用简笔士兵', e));
     this._loadBg().catch((e) => console.warn('背景图加载失败，沿用程序绘制的背景', e));
+    setTimeout(() => this.gl && loadFort(this).catch((e) => console.warn('城墙 / 战场遗留素材加载失败', e)), 1200);
     if (window.ResizeObserver) new ResizeObserver(() => this.gl && this.resize()).observe(glc);
     this.onScreen = true; // 战场滚出屏幕时不渲染（模拟照常跑），省电
     if (window.IntersectionObserver) new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; }, { rootMargin: '60px' }).observe(glc);
@@ -266,7 +269,12 @@ export class GLBattle extends Battle {
   }
   update(dt) {
     this.rt = (this.rt || 0) + dt; // 真实时间（慢动作时模拟时间变慢，镜头和天气仍按真实时间走）
-    super.update(dt * this._slowmo());
+    const sd = dt * this._slowmo();
+    if (this.fort && this.gl) { // 战场遗留：射空的箭插在地上，法球 / 龙焰 / 陨石落点留下坑和焦痕
+      for (const b of this.bullets) if (!b.melee && b.life > 0 && b.life <= sd && Math.random() < 0.1) { const x = b.x + b.vx * b.life, y = b.y + b.vy * b.life + 18 * this.scaleAt(b.y); memStamp(this, b.side === 'blue' ? 'G-A1' : 'G-A2', x, y); }
+      for (const s of this.shells) if (s.t < s.T && s.t + sd >= s.T) memStamp(this, s.kind === 'whale' ? 'G-C2' : s.cast === 'dragon' ? 'G-C3' : 'G-C1', s.tx, s.ty, s.kind === 'whale' ? 1 : s.fall ? 0.75 : s.kind === 'heavy' ? 1.15 : 0.9);
+    }
+    super.update(sd);
     const q = this.meteorQ; if (q && q.length) for (let i = q.length - 1; i >= 0; i--) if (this.t >= q[i].at) { this._spawnMeteor(q[i].side); q.splice(i, 1); }
   }
   // 巨鲸落地：镜头推近落点 + 约半秒慢动作
@@ -275,7 +283,17 @@ export class GLBattle extends Battle {
     if (opts.whale && this.gl) this.camEv = { type: 'whale', x, y, t0: this.rt || 0 };
   }
   // 胜利：镜头扫向胜利方的城堡，停一会儿再拉回全景
-  celebrate(side) { super.celebrate(side); if (this.gl) this.camEv = { type: 'victory', side, t0: this.rt || 0 }; }
+  celebrate(side) {
+    super.celebrate(side); if (!this.gl) return;
+    this.camEv = { type: 'victory', side, t0: this.rt || 0 };
+    for (let i = 0; i < 2; i++) { const y = rand(this.laneTop, this.laneBot); memStamp(this, 'G-F1', this.frontX(y) + (side === 'blue' ? 1 : -1) * rand(10, 60), y, 1, side === 'blue' ? 1 : 0); } // 输家的军旗倒在前线
+  }
+  // ---------- 盘口城墙 / 攻城 / 城堡受损 / 战场记忆（fort-gl.js）----------
+  wallEvent(e) { return this.gl ? wallEvent(this, e) : false; }
+  setSiege(s) { this.siegeT = s; if (this.fort) this.fort.siegeT = s; }
+  setCastle(d) { this.castleT = d; if (this.fort) setCastle(this, d); }
+  seedMemory(bars, k, day) { if (this.fort && this.W) memSeed(this, bars, k, day); else this._seedQ = [bars, k, day]; }
+  clearMemory() { if (this.fort) memClear(this); else this._seedQ = null; }
   _slowmo() {
     const e = this.camEv; let ts = 1;
     if (e && e.type === 'whale') { const a = (this.rt || 0) - e.t0; ts = a < 0.12 ? lerp(1, 0.28, a / 0.12) : a < 0.75 ? 0.28 : a < 1.25 ? lerp(0.28, 1, (a - 0.75) / 0.5) : 1; }
@@ -296,7 +314,7 @@ export class GLBattle extends Battle {
       if (e.type === 'whale') {
         const k = a < 0.3 ? sm(a / 0.3) : a < 1.0 ? 1 : a < 2.2 ? 1 - sm((a - 1) / 1.2) : 0;
         tz = lerp(tz, Math.max(tz, 1.22), k); tcx = lerp(tcx, e.x, k); tcy = lerp(tcy, e.y - 20, k); if (a > 2.2) this.camEv = null;
-      } else if (e.type === 'victory') {
+      } else if (e.type === 'victory' || e.type === 'fall') { // 胜利：扫向胜方城堡；城破：扫向被攻破的城堡
         const f = this._flagPts && this._flagPts[e.side], p = f ? f[e.side === 'blue' ? 1 : 0] : [e.side === 'blue' ? W * 0.18 : W * 0.82, this.horizon * 0.7];
         const k = a < 1.2 ? sm(a / 1.2) : a < 3.4 ? 1 : a < 5 ? 1 - sm((a - 3.4) / 1.6) : 0;
         tz = lerp(tz, 1.25, k); tcx = lerp(tcx, p[0], k); tcy = lerp(tcy, p[1] + 40, k); if (a > 5) this.camEv = null;
@@ -412,10 +430,10 @@ export class GLBattle extends Battle {
       if (!blue) { // 飞龙在地上的影子
         const sh = pl.shadows.get(); sh.position.set(c.x, this.laneTop + 4 + clamp(c.y / this.horizon, 0, 1) * 12); sh.width = 70 * us; sh.height = 9 * us; sh.alpha = 0.22 * c.a;
       } else { const sh = pl.shadows.get(); sh.position.set(c.x, c.y); sh.width = 30 * this.scaleAt(c.y) * us; sh.height = 7 * this.scaleAt(c.y) * us; sh.alpha = 0.9 * c.a; }
-      const sp = (blue ? pl.casters : pl.air).get(clip.tex[fi]); sp.anchor.set(U.ax, U.ay);
+      const sp = (blue ? pl.casters : pl.air).get(clip.tex[fi]); sp.anchor.set(U.ax, U.ay); sp.zIndex = c.y;
       sp.position.set(c.x, c.y); sp.scale.set(K * face, K); sp.alpha = c.a; sp.tint = this.uamb || 0xffffff;
       if (blue) { // 法杖宝石的微光
-        const [gx, gy] = this._castPoint(c), g = pl.casterFx.get(tx.blue); g.position.set(gx, gy); const p = c.st === 'cast' ? 1.8 : 1;
+        const [gx, gy] = this._castPoint(c), g = pl.casterFx.get(tx.blue); g.position.set(gx, gy); g.zIndex = c.y + 1; const p = c.st === 'cast' ? 1.8 : 1;
         g.width = g.height = 26 * K / U.k * 0.4 * p; g.alpha = (0.5 + 0.2 * Math.sin(this.t * 5 + c.ph)) * c.a;
       }
     }
@@ -489,7 +507,7 @@ export class GLBattle extends Battle {
     stage.addChild(world, screen);
     const L = this.L = {};
     const add = (name, parent = world) => (L[name] = C(), parent.addChild(L[name]), L[name]);
-    for (const n of ['bg', 'cel', 'ground', 'sky', 'clouds', 'wxSky', 'far', 'march', 'flags', 'fires', 'rays', 'near', 'nearFires', 'bolts', 'fog', 'tint', 'craters', 'lights', 'bases', 'front', 'units', 'smoke', 'mist', 'air', 'fg', 'wash', 'fx', 'debris', 'rain', 'texts']) add(n);
+    for (const n of ['bg', 'cel', 'ground', 'sky', 'clouds', 'wxSky', 'far', 'march', 'flags', 'fires', 'rays', 'near', 'nearFires', 'bolts', 'fog', 'tint', 'memory', 'craters', 'lights', 'bases', 'front', 'units', 'smoke', 'mist', 'air', 'fg', 'wash', 'fx', 'debris', 'rain', 'texts']) add(n);
     const S = (tex, parent, blend) => { const s = new P.Sprite(tex); if (blend) s.blendMode = blend; parent.addChild(s); return s; };
     this.sp = {
       bg: S(P.Texture.EMPTY, L.bg), skyGlow: S(this.tx.skyGlow, L.sky, 'add'),
@@ -540,6 +558,8 @@ export class GLBattle extends Battle {
     }
     this.textObjs = new Map();
     this.hz = []; this.plumes = []; this.casters = []; this._lastNow = performance.now();
+    this._pool = pool; fortScene(this);
+    if (this._seedQ) { const a = this._seedQ; this._seedQ = null; this.seedMemory(...a); }
   }
 
   // 尺寸变化时重建背景贴图（经典版在 GL 就绪前仍会调用父类方法）
@@ -694,7 +714,9 @@ export class GLBattle extends Battle {
       const hot = clamp((c.life - 10) / 4, 0, 1);
       if (hot > 0) { const g = pl.craterGlow.get(); g.position.set(c.x, c.y); g.width = c.r * 2.2; g.height = c.r * 0.8; g.alpha = hot * (0.5 + 0.2 * Math.sin(t * 13 + c.x)); }
     }
+    drawMemory(this); // 战场遗留（地上的痕迹）
     this._drawBasesGL(t);
+    drawWalls(this, dt); // 盘口城墙 / 箭塔
     this._drawFrontGL(fx);
     // 士兵（远小近大，按 y 排序）
     this.soldiers.sort((a, b) => a.y - b.y);
@@ -716,7 +738,8 @@ export class GLBattle extends Battle {
         if (Lt) { const away = s.x >= Lt.lx ? 1 : -1, ext = shw * Lt.shLen; shx += away * ext * 0.5; shw += ext; } // 影子背向光源，太阳越低越长
         sh.position.set(shx, s.y); sh.width = shw; sh.height = 7 * sc * us * (ut === 'cav' ? 1.5 : 1); sh.alpha = fade * 0.9 * (Lt ? Lt.shA : 1);
         const K = (U.k || UNIT_K) * sc * us, bob = (s.moving && !s.dead && U.k && ut === 'inf') ? Math.abs(Math.sin(s.phase)) * 1.2 * sc * us : 0;
-        const u = pl.soldiers.get(clip.tex[fi]); u.anchor.set(U.ax, U.ay);
+        const u = pl.soldiers.get(clip.tex[fi]); u.anchor.set(U.ax, U.ay); u.zIndex = s.y;
+        if (s.dead && !s.mem && s.dieT > 1) { s.mem = true; if (Math.random() < 0.45) memStamp(this, s.side === 'blue' ? 'G-H1' : 'G-O1', s.x, s.y); } // 阵亡处留下盾牌、头盔
         u.position.set(s.x, s.y - bob); u.scale.set(K * face, K); u.alpha = fade;
         const depth = clamp((s.y - this.laneTop) / (this.laneBot - this.laneTop), 0, 1);
         u.tint = mulNum(mixNum(0xe4e6ec, 0xffffff, depth), this.uamb || 0xffffff); // 远处稍暗，增加纵深；再乘上环境光（夜里偏蓝暗，晨昏偏暖）
@@ -727,9 +750,9 @@ export class GLBattle extends Battle {
       const bob = s.dead ? 0 : (s.moving ? Math.abs(Math.cos(s.phase)) * 1.5 : Math.sin(s.phase) * 0.5);
       const u = pl.soldiers.get(tex); u.anchor.set(SOX / SW, SOY / SH);
       u.position.set(s.x, s.y - bob * sc); u.scale.set(sc * face / SR, sc / SR); u.alpha = fade;
-      u.rotation = s.dead ? -face * Math.abs(s.rot) : 0;
+      u.rotation = s.dead ? -face * Math.abs(s.rot) : 0; u.zIndex = s.y;
       }
-      if (!U && this.surge === s.side && !s.dead) { const g = pl.unitGlow.get(tx[s.side]); g.position.set(s.x, s.y - 12 * sc); g.width = 28 * sc; g.height = 36 * sc; g.alpha = 0.45 * this.surgeT; }
+      if (!U && this.surge === s.side && !s.dead) { const g = pl.unitGlow.get(tx[s.side]); g.zIndex = s.y + 0.1; g.position.set(s.x, s.y - 12 * sc); g.width = 28 * sc; g.height = 36 * sc; g.alpha = 0.45 * this.surgeT; }
     }
     if (this.casters.length || this.surge) this._drawCasters(dt);
     // 硝烟
@@ -755,6 +778,8 @@ export class GLBattle extends Battle {
       } else if (p.type === 'spark') {
         const l = pl.sparks.get(); l.anchor.set(1, 0.5); l.position.set(p.x, p.y); l.width = Math.hypot(p.vx, p.vy) * 0.03 + 1; l.height = p.w * 1.3;
         l.rotation = Math.atan2(p.vy, p.vx); l.tint = hexNum(p.col); l.alpha = k;
+      } else if (p.type === 'chunk') { // 城墙倒塌的碎块（手绘）：落地后停住，最后半秒淡出
+        const d = pl.chunks.get(p.tex); d.position.set(p.x, p.y); d.scale.set(p.s); d.rotation = p.rot; d.alpha = Math.min(1, p.life * 2); d.tint = this.uamb || 0xffffff;
       } else if (p.type === 'debris') {
         const d = pl.debris.get(); d.anchor.set(0.5); d.position.set(p.x, p.y); d.width = p.s * 2; d.height = p.s; d.rotation = p.rot; d.tint = 0x2a2a35;
       }
@@ -837,6 +862,8 @@ export class GLBattle extends Battle {
     const y0 = hz - m.yh * ss, cx0 = -14 - cam * 0.15, fx0 = W + 14 - cam * 0.15 - 708 * ss, cR = cx0 + 720 * ss;
     const midW = Math.max(450 * ss, fx0 - cR + 260 * ss), mcx = (cR + fx0) / 2;
     put('mid', mcx - midW / 2, y0, midW / 450, ss); put('castle', cx0, y0, ss, ss); put('fort', fx0, y0, ss, ss);
+    const toScr0 = (ix, iy) => [ix <= 700 ? cx0 + ix * ss : ix >= 880 ? fx0 + (ix - 860) * ss : mcx + (ix - 785) * (midW / 450), y0 + iy * ss];
+    drawCastle(this, 'castle', cx0, y0, ss, tintN, tintD, D, T, dt, toScr0, ss); drawCastle(this, 'fort', fx0, y0, ss, tintN, tintD, D, T, dt, toScr0, ss); // 城堡受损（24h 涨跌）
     const toScr = (ix, iy) => [ix <= 700 ? cx0 + ix * ss : ix >= 880 ? fx0 + (ix - 860) * ss : mcx + (ix - 785) * (midW / 450), y0 + iy * ss];
     // 晨昏霞光：天空下半部染成橙粉色
     b.dusk.visible = warm > 0.01; b.dusk.position.set(-6, hz * 0.1); b.dusk.width = W + 12; b.dusk.height = hz * 0.95; b.dusk.tint = mixNum(0xff7b3a, 0xff9a6a, D); b.dusk.alpha = warm * 0.55;
@@ -867,6 +894,7 @@ export class GLBattle extends Battle {
     const night = 1 - D;
     for (const L of BG_LIGHTS) {
       let a = L.lava ? 0.35 + 0.5 * night : L.eye ? 0.15 + 0.75 * night : (L.cas ? 0.35 : 0.6) * night;
+      if (this.fort) { const fc = this.fort.cas; if (L.cas) a *= 1 - 0.3 * fc.blue.lvl; else if (L.eye && fc.red.lvl >= 3) a = 0; else if (!L.lava) a *= 1 - 0.2 * fc.red.lvl; } // 城堡越残破，亮着的窗户越少；魔塔倒了魔眼也灭了
       if (L.lava) a += 0.5 * (wv.erupt || 0); else if (L.eye) a += 0.6 * blood + 0.3 * (wv.erupt || 0); else if (L.cas) a += 0.6 * (wv.glory || 0); // 喷发时熔岩更亮、血月时魔眼更亮、圣光时城堡窗户发金光
       if (a < 0.02) continue;
       const fl = 0.75 + 0.15 * Math.sin(t * (L.cas ? 2 : 7) + L.x) + 0.1 * Math.sin(t * 17 + L.y), [x, y] = toScr(L.x, L.y), g = this.pl.bgLights.get();
@@ -874,6 +902,8 @@ export class GLBattle extends Battle {
     }
     const [cx, cy] = toScr(1424, 150); this._crater = { x: cx, y: cy, s: ss };
     this._drawMarch(dt, toScr, ss);
+    drawSiege(this, dt, toScr, ss); // 攻城部队（近 1 小时涨跌）
+    this._whitePts = {}; for (const side in WHITE_PT) { const [x, y, k] = WHITE_PT[side]; this._whitePts[side] = [...toScr(x, y), k * ss / 0.44]; }
     this._flagPts = {}; for (const side in CASTLE_FLAGS) this._flagPts[side] = CASTLE_FLAGS[side].map(([x, y, k]) => [...toScr(x, y), k * ss / 0.44]);
     // 光照：光源（白天太阳、夜里月亮）的位置决定影子方向；晨昏时战场蒙上一层暖光
     const dayL = D >= 0.5, lx = dayL ? sx : mx, elev = dayL ? Math.max(0, st.alt) : Math.max(0, Math.sin(Math.PI * clamp(st.mq, 0, 1)));
@@ -916,7 +946,7 @@ export class GLBattle extends Battle {
   _drawCastleFlags(t) {
     // 军旗预先画成 8 帧飘动的贴图（换语言时重画），每帧只摆精灵，不再逐帧重建矢量图形
     const P = this.P, S = 3, FN = 8;
-    const frames = (side, lab) => {
+    const frames = (side, lab, white) => {
       const blue = side === 'blue', dir = blue ? 1 : -1, pole = 26, fw = 30, fh = 20, w = fw + 6, h = pole + 6, ox = blue ? 2 : w - 2;
       return Array.from({ length: FN }, (_, f) => {
         const c = mk(w * S, h * S), x = c.getContext('2d'); x.scale(S, S);
@@ -925,9 +955,9 @@ export class GLBattle extends Battle {
         x.beginPath();
         for (let j = 0; j <= 10; j++) { const q = j / 10; x.lineTo(ox + dir * fw * q, yy(q, top + 2)); }
         for (let j = 10; j >= 0; j--) { const q = j / 10; x.lineTo(ox + dir * fw * q, yy(q, top + 2 + fh)); }
-        x.closePath(); x.fillStyle = blue ? '#1e4fd8' : '#a01510'; x.fill(); x.lineWidth = 1.3; x.strokeStyle = blue ? '#e8b83c' : '#111111'; x.stroke();
+        x.closePath(); x.fillStyle = white ? '#f2efe6' : blue ? '#1e4fd8' : '#a01510'; x.fill(); x.lineWidth = 1.3; x.strokeStyle = white ? '#9a968c' : blue ? '#e8b83c' : '#111111'; x.stroke();
         x.fillStyle = '#fff'; x.font = '900 12px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillText(lab, ox + dir * fw * 0.5, yy(0.5, top + 2 + fh / 2));
+        if (lab) x.fillText(lab, ox + dir * fw * 0.5, yy(0.5, top + 2 + fh / 2));
         const tex = P.Texture.from(c, true); tex.ax = ox / w; tex.ay = (h - 2) / h; tex.sc = 1 / S; return tex;
       });
     };
@@ -936,10 +966,19 @@ export class GLBattle extends Battle {
     for (const side in this.cflags) {
       const F = this.cflags[side], lab = side === 'blue' ? tr('flagL') : tr('flagS'), pts = this._flagPts[side];
       if (F.lab !== lab) { if (F.tex) F.tex.forEach((x) => x.destroy(true)); F.tex = frames(side, lab); F.lab = lab; }
-      F.sp.forEach((o, i) => {
-        const [x, y, k] = pts[i], tex = F.tex[((((t * 5 + i * 1.7 + (side === 'blue' ? 0 : 0.8)) / TAU) * FN) | 0) % FN];
-        o.texture = tex; o.anchor.set(tex.ax, tex.ay); o.position.set(x, y); o.scale.set(tex.sc * k); o.tint = amb;
+      const dt = Math.min(0.05, (this.rt || 0) - (F.lastT ?? (this.rt || 0))); F.lastT = this.rt || 0;
+      F.sp.forEach((o, i) => { // 城堡重创 / 城破时军旗倒下（往外侧倾倒、下坠、淡出）
+        const [x, y, k] = pts[i], tex = F.tex[((((t * 5 + i * 1.7 + (side === 'blue' ? 0 : 0.8)) / TAU) * FN) | 0) % FN], p = flagState(this, side, i, dt);
+        o.texture = tex; o.anchor.set(tex.ax, tex.ay); o.position.set(x, y + p * 16 * k); o.scale.set(tex.sc * k); o.tint = amb;
+        o.rotation = (side === 'blue' ? -1 : 1) * p * 1.5; o.alpha = 1 - p; o.visible = p < 0.999;
       });
+      const wk = this.fort ? this.fort.white[side] : 0; // 城破：主塔升起白旗
+      if (!F.wsp) { F.wsp = new P.Sprite(P.Texture.EMPTY); this.L.flags.addChild(F.wsp); F.wtex = frames(side, '', true); }
+      F.wsp.visible = wk > 0.01;
+      if (F.wsp.visible) {
+        const [x, y, k] = this._whitePts[side], tex = F.wtex[(((t * 4 / TAU) * FN) | 0) % FN];
+        F.wsp.texture = tex; F.wsp.anchor.set(tex.ax, tex.ay); F.wsp.position.set(x, y + 30 * k * (1 - wk)); F.wsp.scale.set(tex.sc * k, tex.sc * k * wk); F.wsp.tint = amb; F.wsp.alpha = Math.min(1, wk * 2);
+      }
     }
   }
 
