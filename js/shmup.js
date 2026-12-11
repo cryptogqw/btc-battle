@@ -5,12 +5,12 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=69eb6b81';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=69eb6b81';
-import { skyState } from './daynight.js?v=69eb6b81';
-import { buildAircraft, buildBoss, turretTex, hash32 } from './airkit.js?v=69eb6b81';
-import { Terrain } from './terrain.js?v=69eb6b81';
-const PIXI_URL = './vendor/pixi.js?v=69eb6b81';
+import { t as tr } from './i18n.js?v=3dae3b49';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=3dae3b49';
+import { skyState } from './daynight.js?v=3dae3b49';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas } from './airkit.js?v=3dae3b49';
+import { Terrain } from './terrain.js?v=3dae3b49';
+const PIXI_URL = './vendor/pixi.js?v=3dae3b49';
 
 // ---------- 小工具 ----------
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -137,7 +137,7 @@ const KIND = {
   heavy: { hp: 64, w: 150, r: 60, boom: 2.2, sc: 0.62, thp: 9 },
   boss: { hp: 420, w: 330, r: 120, boom: 4, sc: 0.95, thp: 22 },
 };
-const GROUND = { aa: { tur: 2, hp: 4, pal: 'olive', r: 9 }, sam: { tur: 3, hp: 5, pal: 'olive', r: 9 }, tank: { tur: 0, hp: 3, pal: 'olive', r: 8 }, naval: { tur: 1, hp: 4, pal: 'navy', r: 9 } }; // 地面目标 → 炮塔样式
+const GROUND = { aa: { tur: 2, hp: 4, pal: 'olive', r: 9, img: 'GE1-turret' }, sam: { tur: 3, hp: 5, pal: 'olive', r: 9 }, tank: { tur: 0, hp: 3, pal: 'olive', r: 8, img: 'GE3-turret' }, naval: { tur: 1, hp: 4, pal: 'navy', r: 9 } }; // 地面目标 → 炮塔样式
 const WIN = 5 * 60000; // 价格轴：近 5 分钟高低区间（15 分钟太长，平静时一分钟只动十几像素，看不出前进后退）
 const SHIP_W = 105, SHIP_HH = SHIP_W * 460 / 240 / 2; // 卖墙战舰的绘制宽度、半高（单位 u，乘以档位缩放）
 
@@ -170,6 +170,8 @@ export class ShmupBattle {
     const T = (c) => P.Texture.from(c, true);
     const fx = texFx(); this.tx = {}; for (const [k, v] of Object.entries(fx)) this.tx[k] = T(v);
     this.art = {}; for (const k of Object.keys(ART)) { const a = ART[k](); this.art[k] = { ...a, tex: T(a.c), w: a.c.width, h: a.c.height }; }
+    // 手绘部件（assets/air）：最多等 4 秒，没到就先用程序占位，之后生成的飞机 / 地面自动换成手绘
+    await Promise.race([loadKit().catch((e) => console.warn('空战版手绘部件加载失败，使用程序占位', e)), new Promise((ok) => setTimeout(ok, 4000))]);
     this.T = T; this.designs = new Map(); this.turTex = new Map(); this.worldSeed = hash32('cw' + Date.now()); this.siege = null;
     this.tx.cloud = [5, 9, 23].map((s) => T(texCloud(s)));
     // 图层（从下到上）
@@ -317,10 +319,11 @@ export class ShmupBattle {
   }
   _dress(e, seed) {
     const K = KIND[e.kind], a = this._design(e.kind, seed), u = this.u;
-    e.art = a; e.w = a.w * K.sc * u; if (e.kind === 'boss') e.w = Math.min(e.w, this.W * 0.94);
+    e.art = a; e.w = a.w * K.sc * u / (a.res || 1); if (e.kind === 'boss') e.w = Math.min(e.w, this.W * 0.94);
     e.r = Math.max(K.r * u * 0.6, a.r * e.w / a.w);
-    e.tur = K.thp ? a.turrets.map((t) => ({ x: t.x, y: t.y, type: t.type, r: t.r, hp: K.thp, a: Math.PI / 2, cd: rand(0.4, 2), fl: 0 })) : null;
+    e.tur = K.thp ? a.turrets.map((t) => ({ x: t.x, y: t.y, type: t.type, img: t.img, s: t.s, r: t.r, hp: K.thp, a: Math.PI / 2, cd: rand(0.4, 2), fl: 0 })) : null;
   }
+  _kitTur(id, pal, s) { const key = 'kit:' + id + pal; let t = this.turTex.get(key); if (!t) { const c = kitCanvas(id, pal), pv = getKit().parts[id].anchors.pivot; t = { tex: this.T(c), ax: pv[0] / c.width, ay: pv[1] / c.height, s: 1 }; this.turTex.set(key, t); } return { ...t, s }; } // 手绘炮塔绕 pivot 转
   _turTex(type, pal, r) { const rr = Math.max(6, Math.round(r / 2) * 2), key = type + pal + rr; let t = this.turTex.get(key); if (!t) { const c = turretTex(type, pal, rr); t = { tex: this.T(c.c), ax: c.ax, ay: c.ay, s: r / rr }; this.turTex.set(key, t); } return t; }
   _gc() { // 不再出现的飞机款式：贴图释放掉，避免显存越积越多
     const used = new Set(this.E.map((e) => e.art && e.art.key));
@@ -575,7 +578,7 @@ export class ShmupBattle {
     for (const g of this.G) {
       const y = this._gy(g.d); if (y < -30 || y > H + 30) continue; const G = GROUND[g.kind];
       if (g.hp <= 0) { const o = pl.gun.get(tx.smoke); o.position.set(g.x, y); o.scale.set(G.r * u * 2.6 / 64); o.tint = 0x000000; o.alpha = 0.55; continue; }
-      const T = this._turTex(G.tur, G.pal, G.r * 1.25), o = pl.gun.get(T.tex); o.anchor.set(T.ax, T.ay); o.position.set(g.x, y); o.scale.set(u * T.s); o.rotation = g.a + Math.PI / 2; o.tint = g.fl > 0.5 ? 0xffd0c0 : seaT;
+      const T = G.img && getKit() ? this._kitTur(G.img, 'k0', 0.25) : this._turTex(G.tur, G.pal, G.r * 1.25), o = pl.gun.get(T.tex); o.anchor.set(T.ax, T.ay); o.position.set(g.x, y); o.scale.set(u * T.s); o.rotation = g.a + Math.PI / 2; o.tint = g.fl > 0.5 ? 0xffd0c0 : seaT;
     }
     for (const c of this.clouds) { const o = (c.hi ? pl.cloudHi : pl.cloudLo).get(tx.cloud[c.i]); o.position.set(c.x, c.y); o.scale.set(c.sc); o.alpha = (c.hi ? 0.35 : 0.55) * (1 - night * 0.5); o.tint = planeT; }
     const shadow = (tex, x, y, w, rot, k = 0.62) => { const o = pl.shadow.get(tex); o.position.set(x + 34 * u * k, y + 70 * u * k); o.scale.set(w / tex.width * 0.7); o.rotation = rot; o.tint = 0x000000; o.alpha = 0.28; };
@@ -595,7 +598,7 @@ export class ShmupBattle {
       const a = e.art; shadow(a.tex, e.x, e.y, e.w, e.rot);
       if (a.nozzles) for (const n of a.nozzles) { const k = e.w / a.w, f = pl.enemyFx.get(tx.fire); f.position.set(e.x - (n[0] - a.w / 2) * k, e.y - (n[1] - a.h / 2) * k - 6 * u); f.scale.set((0.35 + 0.08 * Math.sin(this.t * 30 + n[0])) * e.w / 60); f.alpha = 0.85; }
       const o = pl.enemy.get(a.tex); o.position.set(e.x, e.y); o.scale.set(e.w / a.w); o.rotation = e.rot; o.tint = e.flash > 0.5 ? 0xffd0c0 : planeT;
-      if (e.tur) for (const t of e.tur) { if (t.hp <= 0) continue; const T = this._turTex(t.type, a.pal, t.r), [x2, y2] = this._at(e, t.x, t.y), q = pl.tur.get(T.tex); q.anchor.set(T.ax, T.ay); q.position.set(x2, y2); q.scale.set(T.s * e.w / a.w); q.rotation = t.a + Math.PI / 2; q.tint = t.fl > 0.5 ? 0xffd0c0 : planeT; }
+      if (e.tur) for (const t of e.tur) { if (t.hp <= 0) continue; const T = t.img ? this._kitTur(t.img, a.pal, t.s) : this._turTex(t.type, a.pal, t.r), [x2, y2] = this._at(e, t.x, t.y), q = pl.tur.get(T.tex); q.anchor.set(T.ax, T.ay); q.position.set(x2, y2); q.scale.set(T.s * e.w / a.w); q.rotation = t.a + Math.PI / 2; q.tint = t.fl > 0.5 ? 0xffd0c0 : planeT; }
       if (e.kind === 'boss') { const g = pl.enemyFx.get(tx.red); g.position.set(e.x - (a.core[0] - a.w / 2) * e.w / a.w, e.y - (a.core[1] - a.h / 2) * e.w / a.w); g.scale.set(e.w / 160 * (1 + 0.15 * Math.sin(this.t * 6))); g.alpha = 0.8; }
       if (e.kind !== 'small' && e.hp < e.max) { const bar = pl.enemyFx.get(P.Texture.WHITE); bar.anchor.set(0, 0.5); bar.position.set(e.x - e.w * 0.4, e.y - e.w * 0.42); bar.width = e.w * 0.8 * (e.hp / e.max); bar.height = 3 * u; bar.tint = 0xff5040; bar.alpha = 0.8; }
     }

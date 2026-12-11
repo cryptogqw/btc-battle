@@ -112,7 +112,8 @@ function hwAt(F, t) { const p = F.p; if (t <= p[0][0]) return p[0][1]; for (let 
 
 // ---------- 组装一架飞机 ----------
 // 返回 { c 画布, w, h, guns 炮口, nozzles 喷口, turrets 炮塔挂点 [{x,y,type,r}], r 碰撞半径, parts 部件名 } —— 坐标都是画布像素，机头朝上
-export function buildAircraft(kind, seed) {
+export function buildAircraft(kind, seed, opt) {
+  if (KIT && !(opt && opt.proc)) return kitAircraft(kind, seed);
   const r = makeRng(seed), C = CLS[kind] || CLS.small, L = C.L;
   const pal = r.pick(PAL), F = r.pick(FUSE), Wg = r.pick(WINGS), Tl = r.pick(TAILS);
   const eng = r.pick(C.eng), wpn = r.pick(C.wpn), ck = r.int(0, COCKPITS.length - 1), dec = r.int(0, DECALS.length - 1);
@@ -208,7 +209,8 @@ const SEGS = [
   { id: 'S05 细梁', p: [[0, -0.02], [0.36, 0.04], [0.38, 0.1], [0, 0.08]] },
 ];
 const hullHw = (p, t) => { if (t <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (t <= p[i][0]) { const [y0, w0] = p[i - 1], [y1, w1] = p[i]; return w0 + (w1 - w0) * (t - y0) / (y1 - y0); } return p[p.length - 1][1]; };
-export function buildBoss(seed) {
+export function buildBoss(seed, opt) {
+  if (KIT && !(opt && opt.proc)) return kitBoss(seed);
   const r = makeRng(seed), pal = r.pick(PAL), H = r.pick(HULLS), L = r.range(300, 360), wk = r.range(0.85, 1.15), P = new Plan();
   const hullPts = (() => { const R = H.p.map(([y, w]) => [w * L * wk, y * L]); return R.concat(mir(R).reverse()); })();
   const turrets = [], nozzles = [], nSeg = r.int(0, 3), segs = [];
@@ -268,4 +270,127 @@ export function turretTex(type, palId, size = 16) {
   else { oval(x, cx, cy, r, r, g, 'rgba(0,0,0,0.9)'); oval(x, cx, cy, r * 0.4, r * 0.4, pal.paint[1]); }
   const out = { c, ax: cx / S, ay: cy / S, muzzle: r * (type === 4 ? 2.3 : 2) };
   turCache.set(key, out); return out;
+}
+
+// =====================================================================
+// 手绘部件（assets/air/kit.json + PNG）：有就用手绘，没有就用上面的程序占位
+// 挂点约定见素材规范：机身 wings / tailplanes 给左右两个挂点，右半翼 root 贴右挂点、左翼镜像；
+// 主翼 pylonInner / pylonOuter / tip；发动机 exhaust；炮塔绕 pivot 转；Boss 舰体 core / turrets / wings，翼段 outer 接下一节。
+// =====================================================================
+let KIT = null;
+export const getKit = () => KIT;
+export async function loadKit(base = 'assets/air/') {
+  if (KIT) return KIT;
+  const meta = await (await fetch(base + 'kit.json', { cache: 'no-cache' })).json(), img = {};
+  await Promise.all(Object.entries(meta.parts).map(([id, p]) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { img[id] = im; ok(); }; im.onerror = bad; im.src = base + p.file; })));
+  KIT = { parts: meta.parts, img, ids: (pre) => Object.keys(meta.parts).filter((k) => new RegExp('^' + pre + '[-\\d]').test(k)) }; // 'T' 不含 TU、'C' 不含 CO
+  return KIT;
+}
+export function setKit(k) { KIT = k; } // 图鉴页切换「手绘 / 程序占位」
+
+// 换色：部件上的红色涂装 → 8 套涂装色之一（金属、青白座舱、琥珀核心保留本色）
+export const KPAL = [
+  { id: 'k0', name: '原色红' }, { id: 'k1', name: '橙', h: 26, s: 0.95 }, { id: 'k2', name: '琥珀', h: 44, s: 0.95 }, { id: 'k3', name: '品红', h: 322, s: 0.8 },
+  { id: 'k4', name: '紫', h: 276, s: 0.65 }, { id: 'k5', name: '毒绿', h: 96, s: 0.7 }, { id: 'k6', name: '枪灰', h: 0, s: 0, l: 0.75 }, { id: 'k7', name: '白', h: 0, s: 0, l: 1.55 },
+];
+const paintCache = new Map();
+function hsl2rgb(h, s, l) { const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
+export function kitCanvas(id, palId = 'k0') {
+  const key = id + '|' + palId; let c = paintCache.get(key); if (c) return c;
+  const im = KIT.img[id]; c = mk(im.naturalWidth, im.naturalHeight); const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  const P = KPAL.find((p) => p.id === palId);
+  if (P && P.h != null) {
+    const d = x.getImageData(0, 0, c.width, c.height), D = d.data;
+    for (let i = 0; i < D.length; i += 4) {
+      if (D[i + 3] < 8) continue; const r = D[i] / 255, g = D[i + 1] / 255, b = D[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+      if (dd < 0.18 || mx !== r) continue; const s = dd / (1 - Math.abs(2 * l - 1)), h = ((g - b) / dd + 6) % 6 * 60; if (s < 0.45 || (h > 18 && h < 340)) continue;
+      const [R, G, B] = hsl2rgb(P.h, P.s ? Math.min(1, s * P.s) : 0, Math.min(0.92, l * (P.l || 1))); D[i] = R; D[i + 1] = G; D[i + 2] = B;
+    }
+    x.putImageData(d, 0, 0);
+  }
+  paintCache.set(key, c); return c;
+}
+export function kitPart(id) { return KIT && KIT.parts[id]; }
+
+// 精灵规划：每个部件 = (图, 挂点 ax/ay, 图上的对齐点 rx/ry, 缩放 sx/sy, 是否镜像)
+class SPlan {
+  constructor() { this.ops = []; this.b = [1e9, 1e9, -1e9, -1e9]; }
+  put(c, ax, ay, rx, ry, sx, sy = sx, flip = false) {
+    const w = c.width, h = c.height, x0 = flip ? ax - (w - rx) * sx : ax - rx * sx, x1 = flip ? ax + rx * sx : ax + (w - rx) * sx, b = this.b;
+    b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], ay - ry * sy); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], ay + (h - ry) * sy);
+    this.ops.push((x) => { x.save(); x.translate(ax, ay); x.scale(flip ? -sx : sx, sy); x.drawImage(c, -rx, -ry); x.restore(); });
+  }
+  render(pad = 3) {
+    const [x0, y0, x1, y1] = this.b, c = mk(x1 - x0 + pad * 2, y1 - y0 + pad * 2), x = c.getContext('2d'), ox = pad - x0, oy = pad - y0;
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(ox, oy); for (const f of this.ops) f(x); return { c, ox, oy, w: c.width, h: c.height };
+  }
+}
+const KRES = 2; // 手绘飞机按 2 倍分辨率烘焙（高分屏清晰），显示时除回去
+
+function kitAircraft(kind, seed) {
+  const r = makeRng(seed), C = CLS[kind] || CLS.small, bs = C.L * KRES / 512, pal = r.pick(KPAL).id;
+  const Fid = r.pick(KIT.ids('F')), Wid = r.pick(KIT.ids('W')), Tid = r.pick(KIT.ids('T')), Cid = r.pick(KIT.ids('C')), Eid = r.pick(KIT.ids('E1'));
+  const F = KIT.parts[Fid].anchors, Wa = KIT.parts[Wid].anchors, Ta = KIT.parts[Tid].anchors, Ea = KIT.parts[Eid].anchors;
+  const P = new SPlan(), at = ([x, y]) => [(x - F.center[0]) * bs, (y - F.center[1]) * bs]; // 机身像素 → 以机身中心为原点
+  const span = (kind === 'heavy' ? 1.15 : 1) * r.range(0.88, 1.12), chord = r.range(0.9, 1.1), tk = r.range(0.85, 1.1);
+  const ws = [bs * span, bs * chord], [wl, wr] = [at(F.wings[0]), at(F.wings[1])], [tl, tr] = [at(F.tailplanes[0]), at(F.tailplanes[1])];
+  const onWing = (p, side) => { const ax = side > 0 ? wr[0] : wl[0]; return [ax + side * (p[0] - Wa.root[0]) * ws[0], wr[1] + (p[1] - Wa.root[1]) * ws[1]]; };
+  const cv = (id) => kitCanvas(id, pal), guns = [], nozzles = [], turrets = [];
+  // 尾翼 → 主翼 → 吊舱 → 机身 → 座舱（后画的压在上面）
+  for (const s of [1, -1]) P.put(cv(Tid), s > 0 ? tr[0] : tl[0], tr[1], Ta.root[0], Ta.root[1], bs * tk, bs * tk, s < 0);
+  for (const s of [1, -1]) P.put(cv(Wid), s > 0 ? wr[0] : wl[0], wr[1], Wa.root[0], Wa.root[1], ws[0], ws[1], s < 0);
+  const pods = kind === 'heavy' ? ['pylonInner', 'pylonOuter'] : kind === 'mid' ? (r.chance(0.7) ? ['pylonInner'] : []) : (r.chance(0.5) ? ['pylonInner'] : []);
+  const ps = bs * 0.82 * (kind === 'heavy' ? 1.1 : 1);
+  for (const pk of pods) for (const s of [1, -1]) { const [px, py] = onWing(Wa[pk], s); P.put(cv(Eid), px, py, Ea.center[0], Ea.center[1], ps); nozzles.push([px, py + (Ea.exhaust[1] - Ea.center[1]) * ps]); }
+  P.put(cv(Fid), 0, 0, F.center[0], F.center[1], bs);
+  const [cx, cy] = at(F.cockpit); P.put(cv(Cid), cx, cy, KIT.parts[Cid].anchors.center[0], KIT.parts[Cid].anchors.center[1], bs * 0.68);
+  nozzles.push(at(F.exhaust));
+  // 武器：小飞机机头炮 / 翼尖炮；炮艇、轰炸机挂可转动炮塔（背部 + 翼上）
+  const nose = at([F.center[0], 6]);
+  if (kind === 'small') { if (r.chance(0.6)) guns.push(nose); if (!guns.length || r.chance(0.4)) for (const s of [1, -1]) guns.push(onWing(Wa.tip, s)); }
+  else {
+    const tu = r.pick(KIT.ids('TU')), tsc = bs * (kind === 'heavy' ? 0.8 : 0.72), tr2 = 27 * tsc;
+    const [dx, dy] = at([F.center[0], F.center[1] + 40]); turrets.push({ x: dx, y: dy, img: tu, s: tsc, r: tr2 });
+    if (kind === 'heavy') { const [bx, by] = at([F.center[0], F.center[1] + 150]); turrets.push({ x: bx, y: by, img: r.pick(KIT.ids('TU')), s: tsc * 0.85, r: tr2 * 0.85 }); } // 轰炸机：翼下四吊舱，所以第二门炮塔放机背后段
+    else if (r.chance(0.45)) { const tu2 = r.pick(KIT.ids('TU')); for (const s of [1, -1]) { const [px, py] = onWing(Wa.pylonOuter, s); turrets.push({ x: px, y: py - 10 * bs, img: tu2, s: tsc * 0.85, r: tr2 * 0.85 }); } } // 炮艇：翼上一对（吊舱只挂内侧）
+    guns.push(nose);
+  }
+  const R = P.render(3), o = (p) => [p[0] + R.ox, p[1] + R.oy];
+  return {
+    c: R.c, w: R.w, h: R.h, pal, kind, res: KRES, kit: true,
+    guns: guns.map(o), nozzles: nozzles.map(o), turrets: turrets.map((t) => ({ ...t, x: t.x + R.ox, y: t.y + R.oy })),
+    r: Math.min(R.w, R.h) * 0.4, parts: [Fid, Wid, Tid, Cid, pods.length ? Eid + '×' + pods.length * 2 : '无吊舱', ...new Set(turrets.map((t) => t.img)), KPAL.find((p) => p.id === pal).name],
+  };
+}
+
+const bottomCache = new Map();
+function bottomY(id, x) { // 部件在第 x 列最下面一个不透明像素（找 Boss 舰尾喷口位置）
+  const key = id + ':' + x; if (bottomCache.has(key)) return bottomCache.get(key);
+  const im = KIT.img[id], c = mk(1, im.naturalHeight), g = c.getContext('2d'); g.drawImage(im, x, 0, 1, im.naturalHeight, 0, 0, 1, im.naturalHeight);
+  const D = g.getImageData(0, 0, 1, c.height).data; let y = c.height - 1; while (y > 0 && D[y * 4 + 3] < 40) y--;
+  bottomCache.set(key, y); return y;
+}
+// Boss 的 res = 1.6：只有舰体时约 270 单位宽，带翼段时由战场限宽
+function kitBoss(seed) {
+  const r = makeRng(seed), bs = 0.45 * r.range(0.95, 1.05), pal = r.pick(KPAL).id, Hid = r.pick(KIT.ids('H')), H = KIT.parts[Hid].anchors;
+  const P = new SPlan(), cv = (id) => kitCanvas(id, pal), at = ([x, y]) => [(x - H.center[0]) * bs, (y - H.center[1]) * bs];
+  const turrets = [], nSeg = r.int(0, 2), segs = [];
+  // 装甲翼段：第一节 root 接舰体 wings 挂点，之后每节接上一节的 outer
+  let [ax, ay] = at(H.wings[1]), k = bs;
+  for (let i = 0; i < nSeg; i++) { const Sid = r.pick(KIT.ids('S')), S = KIT.parts[Sid].anchors; segs.push({ Sid, S, ax, ay, k }); ax += (S.outer[0] - S.root[0]) * k; ay += (S.outer[1] - S.root[1]) * k; k *= 0.92; }
+  const lx = at(H.wings[0])[0], rx0 = at(H.wings[1])[0];
+  for (const g of segs) for (const s of [1, -1]) { const gx = s > 0 ? g.ax : lx - (g.ax - rx0); P.put(cv(g.Sid), gx, g.ay, g.S.root[0], g.S.root[1], g.k, g.k, s < 0); }
+  P.put(cv(Hid), 0, 0, H.center[0], H.center[1], bs);
+  const core = at(H.core); P.put(kitCanvas('CO01'), core[0], core[1], 128, 128, bs * 0.69);
+  // 炮塔：舰体 6 个挂点（左右成对，同一对同款）+ 带炮座的翼段
+  const tsc = bs * 1.35;
+  for (let i = 0; i < H.turrets.length; i += 2) { const tu = r.pick(KIT.ids('TU')); for (const j of [i, i + 1]) { if (!H.turrets[j]) continue; const [x, y] = at(H.turrets[j]); turrets.push({ x, y, img: tu, s: tsc, r: 27 * tsc }); } }
+  for (const g of segs) if (g.S.turrets) { const tu = r.pick(KIT.ids('TU')); for (const tp of g.S.turrets) for (const s of [1, -1]) { const dx = (tp[0] - g.S.root[0]) * g.k, y = g.ay + (tp[1] - g.S.root[1]) * g.k, x = s > 0 ? g.ax + dx : lx - (g.ax - rx0) - dx; turrets.push({ x, y, img: tu, s: g.k * 1.35, r: 27 * g.k * 1.35 }); } }
+  const nozzles = [-0.07, 0.07].map((f) => { const px = Math.round(H.center[0] + f * 1024); return at([px, bottomY(Hid, px)]); });
+  const R = P.render(4), o = (p) => [p[0] + R.ox, p[1] + R.oy];
+  return {
+    c: R.c, w: R.w, h: R.h, pal, kind: 'boss', res: 1.6, kit: true, core: o(core), coreR: 60 * bs, nozzles: nozzles.map(o), guns: turrets.map((t) => o([t.x, t.y - t.r * 2])),
+    turrets: turrets.map((t) => ({ ...t, x: t.x + R.ox, y: t.y + R.oy })), r: Math.min(R.w, R.h) * 0.38,
+    parts: [Hid, ...segs.map((g) => g.Sid), 'CO01', `炮塔×${turrets.length}`, KPAL.find((p) => p.id === pal).name],
+  };
 }
