@@ -4,10 +4,10 @@
 // 主动买单 → 战机火力（小单机炮、中单导弹、大单激光、巨鲸全屏炸弹）；主动卖单 → 敌机（小单战斗机、中单炮艇、大单轰炸机、巨鲸空中要塞）和敌方弹幕。
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 现阶段飞机、海面、岛屿、云都是程序绘制的占位图，手绘素材到位后替换 ART 里对应的函数即可。
-import { t as tr } from './i18n.js?v=0b20dab6';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=0b20dab6';
-import { skyState } from './daynight.js?v=0b20dab6';
-const PIXI_URL = './vendor/pixi.js?v=0b20dab6';
+import { t as tr } from './i18n.js?v=65c09b85';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=65c09b85';
+import { skyState } from './daynight.js?v=65c09b85';
+const PIXI_URL = './vendor/pixi.js?v=65c09b85';
 
 // ---------- 小工具 ----------
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

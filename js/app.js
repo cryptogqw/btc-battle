@@ -1,13 +1,13 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=0b20dab6';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=0b20dab6';
-import { GLBattle } from './battle-gl.js?v=0b20dab6';
-import { ShmupBattle } from './shmup.js?v=0b20dab6';
-import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=0b20dab6';
-import { AudioController } from './music.js?v=0b20dab6';
-import { skyState } from './daynight.js?v=0b20dab6';
-import { initChat } from './chat.js?v=0b20dab6';
-import { WallTracker } from './walls.js?v=0b20dab6';
-import { Chronicle, renderReport } from './chronicle.js?v=0b20dab6';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=65c09b85';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=65c09b85';
+import { GLBattle } from './battle-gl.js?v=65c09b85';
+import { ShmupBattle } from './shmup.js?v=65c09b85';
+import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=65c09b85';
+import { AudioController } from './music.js?v=65c09b85';
+import { skyState } from './daynight.js?v=65c09b85';
+import { initChat } from './chat.js?v=65c09b85';
+import { WallTracker } from './walls.js?v=65c09b85';
+import { Chronicle, renderReport } from './chronicle.js?v=65c09b85';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -52,8 +52,8 @@ introStep(15, 'introGather');
 setTimeout(finishIntro, 7000); // 最长等待
 
 // ---------- 战场 ----------
-// 战场模式：陆战（奇幻战场，默认）/ 空战（竖版街机飞行射击）；?mode=air|land > 本机记住的选择
-const MODE = (() => { const q = new URLSearchParams(location.search).get('mode'); if (q === 'air' || q === 'land') return q; try { return localStorage.getItem('cw_mode') === 'air' ? 'air' : 'land'; } catch { return 'land'; } })();
+// 战场模式：空战（竖版街机飞行射击，默认）/ 陆战（奇幻战场）；?mode=air|land > 本机记住的选择
+const MODE = (() => { const q = new URLSearchParams(location.search).get('mode'); if (q === 'air' || q === 'land') return q; try { return localStorage.getItem('cw_mode') === 'land' ? 'land' : 'air'; } catch { return 'air'; } })();
 document.body.classList.toggle('air', MODE === 'air'); if (MODE === 'air') setVariant('air');
 const battle = MODE === 'air' ? new ShmupBattle($('battle')) : new GLBattle($('battle')); // WebGL 现代战场；不支持时自动退回经典版（?fx=classic 强制经典版）
 battle.start();

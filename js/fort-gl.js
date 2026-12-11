@@ -4,8 +4,8 @@
 //   战场遗留 ← 阵亡、落箭、法球 / 龙焰 / 陨石落点、胜负，一直留在地上，每天零点清场；开页时用当天分钟 K 线预铺
 //   攻城部队 ← 近 1 小时涨跌：持续上涨 → 人族推攻城锤、扛云梯去攻兽族要塞；持续下跌 → 兽族拉投石车、赶巨兽攻人族城堡
 //   城堡受损 ← 24 小时涨跌：跌得越多人族城堡越残破（涨 → 兽族要塞），跌穿阈值 → 城破
-import { clamp, lerp, rand, TAU } from './battle.js?v=0b20dab6';
-import { t as tr, fmtUsd } from './i18n.js?v=0b20dab6';
+import { clamp, lerp, rand, TAU } from './battle.js?v=65c09b85';
+import { t as tr, fmtUsd } from './i18n.js?v=65c09b85';
 
 const FORT_V = '1', BASE = './assets/fort/';
 const SOLD = 44; // 士兵站立时的像素高度（scaleAt=1、us=1）

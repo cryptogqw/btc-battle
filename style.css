@@ -454,8 +454,19 @@ mark.sp-hl{background:none;color:#fde68a}
 .credits{margin:6px 0 0;font-size:11px;opacity:.55;text-align:center}.credits a{color:inherit;text-decoration:underline}
 /* ===== 空战版（竖版飞行射击）===== */
 .battle-card .mode-tog{right:84px}
-body.air .legend{bottom:auto;top:10px}
-body.air .battle-card{height:clamp(460px,80vh,900px)}
+/* 空战版画面固定 9:16 竖屏：宽度 = min(540px, 可视高度 × 9/16)，手机上不超过屏宽 */
+body.air{--bw:min(540px,calc((100vh - 140px) * 9 / 16))}
+body.air .battle-card{height:auto;aspect-ratio:9/16;width:min(100%,var(--bw));justify-self:center}
+body.air .legend{bottom:auto;top:82px;white-space:normal;width:92%;text-align:center;line-height:1.35;font-size:10.5px}
+/* 宽屏（电脑、iPad 横屏）：竖屏战场放左边一整列，行情面板在右 */
+@media (min-width:1001px){
+  body.air .layout{grid-template-columns:var(--bw) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"battle price price" "battle taker book" "battle trades trades" "chat chat chat"}
+  body.air .battle-card{width:var(--bw);align-self:start;position:sticky;top:12px}
+  body.air .price-card{grid-template-columns:minmax(0,1fr);row-gap:12px}
+}
+@media (min-width:1201px){
+  body.air .layout{grid-template-columns:var(--bw) minmax(0,1fr) minmax(0,1fr) clamp(300px,24vw,380px);grid-template-areas:"battle price price chat" "battle taker book chat" "battle trades trades chat"}
+}
 body.air .battle-card .cam-tog{display:none}
 body.air .battle-card .rep-tog{left:96px}
 .air-hud{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;font:600 11px/1.25 'JetBrains Mono',ui-monospace,monospace}
@@ -472,9 +483,7 @@ body.air .battle-card .rep-tog{left:96px}
 .ah-tag.blue{background:rgba(30,58,138,.82);color:#dbeafe;border:1px solid #60a5fa}
 @media (max-width:700px){
   .battle-card .mode-tog{right:auto;left:212px}
-  body.air .battle-card{height:74vh}
   body.air .battle-card .rep-tog{left:76px}
   body.air .battle-card .mode-tog{left:144px}
-  body.air .legend{top:auto;bottom:6px;white-space:normal;width:94%;text-align:center;line-height:1.35}
   .ah-axis i{font-size:10px}
 }
