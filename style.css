@@ -452,3 +452,29 @@ mark.sp-hl{background:none;color:#fde68a}
 }
 
 .credits{margin:6px 0 0;font-size:11px;opacity:.55;text-align:center}.credits a{color:inherit;text-decoration:underline}
+/* ===== 空战版（竖版飞行射击）===== */
+.battle-card .mode-tog{right:84px}
+body.air .legend{bottom:auto;top:10px}
+body.air .battle-card{height:clamp(460px,80vh,900px)}
+body.air .battle-card .cam-tog{display:none}
+body.air .battle-card .rep-tog{left:96px}
+.air-hud{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;font:600 11px/1.25 'JetBrains Mono',ui-monospace,monospace}
+.ah-axis{position:absolute;right:12px;width:2px;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.18));border-radius:2px}
+.ah-axis i{position:absolute;right:8px;font-style:normal;white-space:nowrap;color:#dbe8ff;text-shadow:0 1px 3px #000}
+.ah-hi{top:-6px}.ah-lo{bottom:-6px}
+.ah-axis .ah-now{right:-4px;transform:translateY(-50%);background:#f6c945;color:#141414;padding:1px 6px;border-radius:4px;text-shadow:none;box-shadow:0 0 10px rgba(246,201,69,.6)}
+.ah-axis .ah-now::after{content:'';position:absolute;right:100%;top:50%;margin-top:-4px;border:4px solid transparent;border-right-color:#f6c945}
+.ah-warn{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:900 clamp(28px,6vw,54px) Orbitron,sans-serif;color:#ff3b30;letter-spacing:.2em;opacity:0;text-shadow:0 0 18px #ff1a00,0 0 4px #fff}
+.ah-warn.on{animation:ahw .45s steps(2) infinite}
+@keyframes ahw{0%{opacity:1}100%{opacity:.1}}
+.ah-tag{position:absolute;left:0;top:0;padding:2px 7px;border-radius:5px;white-space:nowrap;font-size:11px}
+.ah-tag.red{background:rgba(127,29,29,.82);color:#ffe1dc;border:1px solid #f87171}
+.ah-tag.blue{background:rgba(30,58,138,.82);color:#dbeafe;border:1px solid #60a5fa}
+@media (max-width:700px){
+  .battle-card .mode-tog{right:auto;left:212px}
+  body.air .battle-card{height:74vh}
+  body.air .battle-card .rep-tog{left:76px}
+  body.air .battle-card .mode-tog{left:144px}
+  body.air .legend{top:auto;bottom:6px;white-space:normal;width:94%;text-align:center;line-height:1.35}
+  .ah-axis i{font-size:10px}
+}

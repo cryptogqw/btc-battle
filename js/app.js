@@ -1,12 +1,13 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=460cc238';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=460cc238';
-import { GLBattle } from './battle-gl.js?v=460cc238';
-import { t as T, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=460cc238';
-import { AudioController } from './music.js?v=460cc238';
-import { skyState } from './daynight.js?v=460cc238';
-import { initChat } from './chat.js?v=460cc238';
-import { WallTracker } from './walls.js?v=460cc238';
-import { Chronicle, renderReport } from './chronicle.js?v=460cc238';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=0b20dab6';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=0b20dab6';
+import { GLBattle } from './battle-gl.js?v=0b20dab6';
+import { ShmupBattle } from './shmup.js?v=0b20dab6';
+import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=0b20dab6';
+import { AudioController } from './music.js?v=0b20dab6';
+import { skyState } from './daynight.js?v=0b20dab6';
+import { initChat } from './chat.js?v=0b20dab6';
+import { WallTracker } from './walls.js?v=0b20dab6';
+import { Chronicle, renderReport } from './chronicle.js?v=0b20dab6';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -51,7 +52,10 @@ introStep(15, 'introGather');
 setTimeout(finishIntro, 7000); // 最长等待
 
 // ---------- 战场 ----------
-const battle = new GLBattle($('battle')); // WebGL 现代战场；不支持时自动退回经典版（?fx=classic 强制经典版）
+// 战场模式：陆战（奇幻战场，默认）/ 空战（竖版街机飞行射击）；?mode=air|land > 本机记住的选择
+const MODE = (() => { const q = new URLSearchParams(location.search).get('mode'); if (q === 'air' || q === 'land') return q; try { return localStorage.getItem('cw_mode') === 'air' ? 'air' : 'land'; } catch { return 'land'; } })();
+document.body.classList.toggle('air', MODE === 'air'); if (MODE === 'air') setVariant('air');
+const battle = MODE === 'air' ? new ShmupBattle($('battle')) : new GLBattle($('battle')); // WebGL 现代战场；不支持时自动退回经典版（?fx=classic 强制经典版）
 battle.start();
 window.__battle = battle; // 调试用
 window.__cw = () => S.dbg;
@@ -287,7 +291,7 @@ function renderChips() {
     renderTrades();
   };
   const th = cfg().th;
-  $('legend').textContent = T('legend', wan(th.shell), wan(th.heavy), wan(th.whale));
+  $('legend').textContent = T(MODE === 'air' ? 'legendAir' : 'legend', wan(th.shell), wan(th.heavy), wan(th.whale));
 }
 const tabKey = (id) => PRESET[id] ? id : 'cur';
 let switchGen = 0, pendingSearch = null;
@@ -588,6 +592,7 @@ function refresh() {
   const rng = S.hi && S.lo && S.last ? (S.hi - S.lo) / S.last : 0.06;
   const k = coin === 'btc' ? 1 : coin === 'eth' ? 1.5 : Math.min(5, Math.max(1.5, rng / 0.03));
   S.volK = k;
+  if (battle.setPrice) battle.setPrice(S.last, k, CH.bars); // 空战版：旗舰高度 = 现价在近 15 分钟高低区间的位置
   const p10 = Math.tanh(ch10 / (0.03 * k)), p60 = Math.tanh(ch60 / (0.10 * k));
   const raw = 0.25 * p10 + 0.25 * p60 + 0.15 * i10 + 0.15 * i60 + 0.2 * ib;
   smoothS = smoothS * 0.6 + raw * 0.4;
@@ -627,7 +632,7 @@ function refresh() {
     let sg = S.siege || null;
     if (sg && (dir !== sg || mg < 0.55)) sg = null; // 1 小时涨跌超过 0.9% 开始攻城，回落到 0.55% 以下撤军（BTC；其它币按波动放宽）
     if (!sg && mg >= 0.9) sg = dir;
-    if (sg !== (S.siege || null)) { S.siege = sg; if (sg) { CH.add('sieges', sg); showBanner(T(sg === 'blue' ? 'siegeB' : 'siegeR'), sg, 2800); } }
+    if (sg !== (S.siege || null)) { S.siege = sg; if (sg) { CH.add('sieges', sg); if (MODE !== 'air') showBanner(T(sg === 'blue' ? 'siegeB' : 'siegeR'), sg, 2800); } }
     battle.setSiege({ side: sg, k: sg ? Math.min(1, Math.max(0.15, (mg - 0.55) / 1.2)) : 0 });
   }
   if (S.open24h && S.last && !FORT_DEMO) battle.setCastle({ blue: Math.max(0, -ch24 / (5 * k)), red: Math.max(0, ch24 / (5 * k)) });
@@ -686,6 +691,10 @@ function applyCam() {
   battle.setCamFollow(camFollow);
   if (camTog) { camTog.textContent = camFollow ? T('camFollow') : T('camWide'); camTog.setAttribute('aria-pressed', String(camFollow)); camTog.classList.toggle('on', camFollow); }
 }
+const modeTog = $('modeTog');
+function applyModeTog() { if (modeTog) modeTog.textContent = T(MODE === 'air' ? 'modeLand' : 'modeAir'); }
+if (modeTog) modeTog.onclick = () => { try { localStorage.setItem('cw_mode', MODE === 'air' ? 'land' : 'air'); } catch {} const u = new URL(location.href); u.searchParams.delete('mode'); location.href = u.toString(); };
+applyModeTog(); onLang(applyModeTog);
 if (camTog) camTog.onclick = () => { camFollow = !camFollow; try { localStorage.setItem('cw_cam', camFollow ? 'follow' : 'wide'); } catch {} applyCam(); };
 applyCam(); onLang(applyCam);
 const sndTog = $('sndTog');

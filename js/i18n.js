@@ -60,6 +60,7 @@ const D = {
     basisTitle: '战力 = 价格涨跌 50%（10秒 + 1分钟）+ 吃单 30%（10秒 + 1分钟）+ ±0.5% 挂单 20%',
     basisWait: '战况依据：等待数据…', basis: '战况依据：', b10: '10秒', b60: '1分钟', bOnly: (n) => `(仅${n}秒)`, bLast: '最新', bTk: '吃单买:卖', bBk: '挂单买:卖',
     hudL: '蓝军 · 买方', hudR: '卖方 · 红军',
+    legendAir: (a, b, c) => `旗舰高度 = 15 分钟价格位置 · 买单 🚀导弹 ≥ $${a} · ⚡激光 ≥ $${b} · 💥炸弹 ≥ $${c} · 卖单 = 同档敌机`,
     legend: (a, b, c) => `士兵 = 成交 · 🔮法球 / 🐉龙焰 ≥ $${a} · 强力法术 ≥ $${b} · 🐋 天降陨火 ≥ $${c}`,
     taker: '吃单', takerSub: '主动成交 · 谁在冲锋', w10: '10 秒', w60: '1 分钟', w300: '5 分钟', delta: '5 分钟净主动买入',
     only: (n) => `仅${n}秒`, cover: (p) => `仅覆盖±${p}%`, buy: '买', sell: '卖', bid: '买盘', ask: '卖盘',
@@ -96,6 +97,12 @@ const D = {
     wallBig: (b, u) => `🧱 ${u} 巨额${b ? '买' : '卖'}单墙被击穿！<small>${b ? '人族城墙倒塌' : '兽族城墙倒塌'}</small>`,
     siegeB: '🏰 人族攻城！<small>近 1 小时持续上涨 · 攻城锤开向兽族要塞</small>', siegeR: '🏰 兽族攻城！<small>近 1 小时持续下跌 · 投石车开向人族城堡</small>',
     fallB: '💥 人族城堡被攻破！<small>24 小时跌幅过大</small>', fallR: '💥 兽族要塞被攻破！<small>24 小时涨幅过大</small>',
+    modeAir: '✈️ 空战版', modeLand: '⚔️ 陆战版', modeT: '切换战场：陆战（奇幻军团）/ 空战（竖版飞行射击）', airHi: '15分钟高', airLo: '15分钟低', airAsk: '卖墙', airBid: '买墙',
+    whale_air: (b, u) => `🐋 ${b ? '多军' : '空军'}巨鲸 · ${b ? '全屏炸弹' : '空中要塞来袭'}<small>${b ? '主动买入' : '主动卖出'} ${u}</small>`,
+    surgeB_air: '✈️ 多军发起总攻！<small>僚机编队出击</small>', surgeR_air: '✈️ 空军发起总攻！<small>敌机编队一波波压上来</small>',
+    winB_air: (s) => `🏆 多军制空！<small>多头压制 ${s} 秒 · 敌机全灭</small>`, winR_air: (s) => `🏆 空军制空！<small>空头压制 ${s} 秒 · 旗舰被弹幕压退</small>`,
+    wallBig_air: (b, u) => `🧱 ${u} 巨额${b ? '买' : '卖'}单墙被击穿！<small>${b ? '护盾带破碎' : '空中战舰被击沉'}</small>`,
+    wx_erupt_air: '🔥 火海', wx_blood_air: '🩸 血色天空', wx_bloodDay_air: '🩸 血色天空', wx_glory_air: '✨ 霞光万道',
     repTog: '📜 战报', repT: '今日战报（零点自动弹出，之后清理战场）', repTitle: (d, c) => `${d} 战报 · ${c}`, repWinB: '人族（多头）胜', repWinR: '兽族（空头）胜', repHum: '人族', repOrc: '兽族',
     repChg: '当日涨跌', repHL: '最高 / 最低', repDD: '最大回撤', repRU: '最大反弹', repWins: '总攻胜利', repWhales: '天降陨火', repWalls: '盘口城墙',
     repWallsV: (a, b) => `击穿 <b>${a}</b> 道 · 撤走 <b>${b}</b> 道`, repSiege: '攻城', repFalls: '城破', repFallsV: (a, b) => `${a ? `人族城堡 ${a} 次` : ''}${a && b ? ' · ' : ''}${b ? `兽族要塞 ${b} 次` : ''}`,
@@ -123,6 +130,7 @@ const D = {
     basisTitle: 'Power = price change 50% (10s + 1m) + taker flow 30% (10s + 1m) + order book within ±0.5% 20%',
     basisWait: 'Why: waiting for data…', basis: 'Why: ', b10: '10s', b60: '1m', bOnly: (n) => `(only ${n}s)`, bLast: 'Last', bTk: 'Taker buy:sell', bBk: 'Book bid:ask',
     hudL: 'Blue Army · Buyers', hudR: 'Sellers · Red Army',
+    legendAir: (a, b, c) => `Flagship height = price in 15m range · Buys 🚀 ≥ $${a} · ⚡ ≥ $${b} · 💥 ≥ $${c} · Sells = enemies of the same tier`,
     legend: (a, b, c) => `Troops = trades · 🔮 Orb / 🐉 Dragonfire ≥ $${a} · Big spell ≥ $${b} · 🐋 Meteor storm ≥ $${c}`,
     taker: 'Takers', takerSub: 'Market orders · who is charging', w10: '10s', w60: '1 min', w300: '5 min', delta: '5-min net taker buy',
     only: (n) => `only ${n}s`, cover: (p) => `covers only ±${p}%`, buy: 'Buy', sell: 'Sell', bid: 'Bids', ask: 'Asks',
@@ -159,6 +167,12 @@ const D = {
     wallBig: (b, u) => `🧱 ${u} ${b ? 'bid' : 'ask'} wall broken!<small>${b ? 'human wall falls' : 'orc wall falls'}</small>`,
     siegeB: '🏰 Humans lay siege!<small>steady 1h rally · rams roll toward the orc fortress</small>', siegeR: '🏰 Orcs lay siege!<small>steady 1h drop · catapults roll toward the human castle</small>',
     fallB: '💥 The human castle falls!<small>24h drop too deep</small>', fallR: '💥 The orc fortress falls!<small>24h rally too strong</small>',
+    modeAir: '✈️ Air battle', modeLand: '⚔️ Land battle', modeT: 'Switch battlefield: land (fantasy armies) / air (vertical shoot-em-up)', airHi: '15m high', airLo: '15m low', airAsk: 'Ask wall', airBid: 'Bid wall',
+    whale_air: (b, u) => `🐋 ${b ? 'Bull' : 'Bear'} whale · ${b ? 'screen-clearing bomb' : 'flying fortress inbound'}<small>${b ? 'Taker buy' : 'Taker sell'} ${u}</small>`,
+    surgeB_air: '✈️ Bulls launch an all-out attack!<small>wingmen scramble</small>', surgeR_air: '✈️ Bears launch an all-out attack!<small>enemy squadrons pour in</small>',
+    winB_air: (s) => `🏆 Bulls rule the sky!<small>held for ${s}s · enemy wiped out</small>`, winR_air: (s) => `🏆 Bears rule the sky!<small>held for ${s}s · flagship pushed back</small>`,
+    wallBig_air: (b, u) => `🧱 ${u} ${b ? 'bid' : 'ask'} wall broken!<small>${b ? 'shield band shatters' : 'battleship goes down'}</small>`,
+    wx_erupt_air: '🔥 Sea of fire', wx_blood_air: '🩸 Blood sky', wx_bloodDay_air: '🩸 Blood sky', wx_glory_air: '✨ Golden sky',
     repTog: '📜 Report', repT: "Today's battle report (pops up at midnight, then the field is cleared)", repTitle: (d, c) => `${c} battle report · ${d}`, repWinB: 'Humans (bulls) win', repWinR: 'Orcs (bears) win', repHum: 'Humans', repOrc: 'Orcs',
     repChg: 'Day change', repHL: 'High / low', repDD: 'Max drawdown', repRU: 'max rally', repWins: 'Victories', repWhales: 'Meteor storms', repWalls: 'Order-book walls',
     repWallsV: (a, b) => `<b>${a}</b> broken · <b>${b}</b> pulled`, repSiege: 'Sieges', repFalls: 'Castle falls', repFallsV: (a, b) => `${a ? `human castle ×${a}` : ''}${a && b ? ' · ' : ''}${b ? `orc fortress ×${b}` : ''}`,
@@ -169,8 +183,12 @@ const D = {
     chatNote: 'Anonymous posts are visitors\' opinions, not financial advice',
   },
 };
+// 战场变体（如空战版 'air'）：有 key_air 文案时优先用它
+let variant = '';
+export function setVariant(v) { variant = v || ''; }
 export function t(key, ...a) {
-  const v = D[lang][key] ?? D.zh[key];
+  const vk = variant && key + '_' + variant;
+  const v = (vk ? D[lang][vk] ?? D.zh[vk] : undefined) ?? D[lang][key] ?? D.zh[key];
   return typeof v === 'function' ? v(...a) : v;
 }
 // HTML 标记：data-i18n=文本 / data-i18n-html / data-i18n-title / data-i18n-aria
