@@ -401,6 +401,7 @@ mark.sp-hl{background:none;color:#fde68a}
 .battle-card .cam-tog{right:auto;left:96px}.battle-card .rep-tog{right:auto;left:178px}
 .report{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(3,5,12,.45);opacity:0;transition:opacity .3s}
 .report.show{opacity:1}
+.report[hidden]{display:none} /* 隐藏时不能留一层透明遮罩挡住战场上的按钮 */
 .rep-scroll{position:relative;width:min(600px,96%);max-height:96%;overflow:hidden auto;scrollbar-width:none;box-sizing:border-box;padding:3.5% 8% 3%;color:#3b2412;
   border:solid transparent;border-width:22px 70px;border-image:url(./assets/fort/r1.webp?v=1) 18% 12% fill / 22px 70px stretch;
   font-size:12.5px;line-height:1.38;transform:scale(.92);transition:transform .35s cubic-bezier(.2,1.4,.4,1);filter:drop-shadow(0 10px 24px rgba(0,0,0,.6))}
