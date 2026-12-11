@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>空战版 · 组件组合图鉴</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'" />
+<style>
+body{margin:0;background:#070a14;color:#dbe4f5;font:14px/1.5 -apple-system,"PingFang SC",sans-serif}
+header{position:sticky;top:0;z-index:2;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:rgba(7,10,20,.92);border-bottom:1px solid #1d2740}
+h1{font-size:18px;margin:0}h2{font-size:16px;margin:26px 20px 4px}p.note{margin:0 20px 10px;color:#8a97b3;font-size:12.5px}
+button{background:#1d4fd8;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}
+.seed{font-family:ui-monospace,monospace;color:#f6c945}
+.grid{display:flex;flex-wrap:wrap;gap:10px;padding:0 20px}
+.cell{background:radial-gradient(#173f66,#0b2944);border:1px solid #23395a;border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.cell canvas{display:block}.cell small{font-size:10.5px;color:#8fa3c4;max-width:220px;text-align:center;line-height:1.3}
+.strips{display:flex;gap:16px;padding:0 20px;flex-wrap:wrap;align-items:flex-start}
+.strip{position:relative}.strip canvas{display:block;width:260px;height:auto;border-radius:8px}
+.strip .lab{position:absolute;left:4px;font-size:11px;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:4px;color:#fff}
+</style>
+</head>
+<body>
+<header><h1>✈️ 空战版 · 组件组合图鉴</h1><span>种子 <b class="seed" id="seed"></b></span><button id="again" type="button">🎲 换一批</button><span style="color:#8a97b3;font-size:12.5px">全部是程序绘制的占位部件；每张卡片下面是它用到的部件编号。手绘部件换进来后，这里会自动变成手绘效果。</span></header>
+<h2>地形（每条 = 一段连续飞行，从下往上飞；标签是地貌段落）</h2><p class="note">海洋 / 群岛 / 海岸 / 平原 / 沙漠 / 雪原 / 工厂区 / 机场 / 港口 / 城市 / 油田 随机接续；红点 = 地面敌人（高炮 / 导弹车 / 坦克 / 舰炮），黄点 = 烟囱冒烟 / 火炬。</p>
+<div class="strips" id="strips"></div>
+<h2>小型战斗机</h2><p class="note">小额主动卖单（同一编队用同一款，打完一队换下一款）</p><div class="grid" id="small"></div>
+<h2>炮艇</h2><p class="note">中额卖单 ≥ $5 万，带可旋转炮塔</p><div class="grid" id="mid"></div>
+<h2>重型轰炸机</h2><p class="note">大额卖单 ≥ $25 万</p><div class="grid" id="heavy"></div>
+<h2>空中要塞 Boss</h2><p class="note">巨鲸卖单 ≥ $100 万；炮塔可以单独击毁</p><div class="grid" id="boss"></div>
+<script type="module" src="js/gallery.js?v=69eb6b81"></script>
+</body>
+</html>

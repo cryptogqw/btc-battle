@@ -3,11 +3,14 @@
 // 价格涨到卖墙 → 战机顶到空中战舰跟前，墙被吃掉 → 战舰爆炸。
 // 主动买单 → 战机火力（小单机炮、中单导弹、大单激光、巨鲸全屏炸弹）；主动卖单 → 敌机（小单战斗机、中单炮艇、大单轰炸机、巨鲸空中要塞）和敌方弹幕。
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
-// 现阶段飞机、海面、岛屿、云都是程序绘制的占位图，手绘素材到位后替换 ART 里对应的函数即可。
-import { t as tr } from './i18n.js?v=27c68cde';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=27c68cde';
-import { skyState } from './daynight.js?v=27c68cde';
-const PIXI_URL = './vendor/pixi.js?v=27c68cde';
+// 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
+// 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
+import { t as tr } from './i18n.js?v=69eb6b81';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=69eb6b81';
+import { skyState } from './daynight.js?v=69eb6b81';
+import { buildAircraft, buildBoss, turretTex, hash32 } from './airkit.js?v=69eb6b81';
+import { Terrain } from './terrain.js?v=69eb6b81';
+const PIXI_URL = './vendor/pixi.js?v=69eb6b81';
 
 // ---------- 小工具 ----------
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -89,51 +92,6 @@ const ART = {
     return { c, nozzles: [[cx, 126]] };
   },
   // 小型战斗机（小额卖单）
-  small() {
-    const W = 120, H = 124, cx = 60, c = mk(W, H), x = c.getContext('2d');
-    sym(x, cx, [[8, 50], [56, 86], [57, 98], [44, 100], [10, 92]], metal(x, cx, 57, RED));
-    sym(x, cx, [[8, 98], [28, 114], [28, 121], [8, 118]], metal(x, cx, 28, GUN));
-    sym(x, cx, [[0, 2], [7, 18], [11, 56], [10, 106], [5, 120], [0, 120]], metal(x, cx, 11, GUN));
-    x.fillStyle = '#ffcc33'; for (const s of [1, -1]) x.fillRect(cx + s * 48 - 2, 86, 4, 10);
-    canopy(x, cx, 36, 6, 13, '#ffb347');
-    return { c, nozzles: [[cx, 120]] };
-  },
-  // 炮艇（中额卖单）
-  mid() {
-    const W = 190, H = 170, cx = 95, c = mk(W, H), x = c.getContext('2d');
-    sym(x, cx, [[0, 8], [26, 24], [90, 92], [92, 114], [60, 120], [36, 152], [0, 162]], metal(x, cx, 92, GUN));
-    sym(x, cx, [[0, 30], [20, 44], [50, 92], [24, 112], [0, 120]], metal(x, cx, 50, RED));
-    for (const s of [1, -1]) turret(x, cx + s * 58, 98, 13);
-    glowDot(x, cx, 72, 16, '#ff3b2a');
-    for (const s of [1, -1]) { oval(x, cx + s * 22, 156, 8, 5, '#191a22'); oval(x, cx + s * 22, 156, 4, 2, '#ff9a3c'); }
-    return { c, guns: [[cx - 58, 80], [cx + 58, 80]], nozzles: [[cx - 22, 158], [cx + 22, 158]] };
-  },
-  // 重型轰炸机（大额卖单）
-  heavy() {
-    const W = 310, H = 236, cx = 155, c = mk(W, H), x = c.getContext('2d');
-    sym(x, cx, [[14, 66], [150, 98], [152, 126], [112, 130], [14, 126]], metal(x, cx, 152, GUN));
-    x.fillStyle = '#a81f19'; for (const s of [1, -1]) { x.beginPath(); x.moveTo(cx + s * 130, 100); x.lineTo(cx + s * 150, 104); x.lineTo(cx + s * 150, 124); x.lineTo(cx + s * 130, 126); x.fill(); }
-    for (const s of [1, -1]) for (const dx of [50, 98]) { pod(x, cx + s * dx, 54, 24, 76, RED); oval(x, cx + s * dx, 60, 8, 5, '#0b0b0e'); }
-    sym(x, cx, [[18, 180], [72, 198], [74, 214], [18, 212]], metal(x, cx, 74, RED));
-    sym(x, cx, [[0, 4], [12, 22], [20, 70], [21, 192], [12, 226], [0, 230]], metal(x, cx, 21, GUN));
-    canopy(x, cx, 34, 8, 16, '#ffb347');
-    turret(x, cx, 150, 12, true); turret(x, cx, 92, 10, true);
-    return { c, guns: [[cx, 128], [cx, 72], [cx - 98, 56], [cx + 98, 56]], nozzles: [[cx - 98, 132], [cx - 50, 132], [cx + 50, 132], [cx + 98, 132]] };
-  },
-  // 空中要塞（巨鲸卖单的 Boss）
-  boss() {
-    const W = 580, H = 372, cx = 290, c = mk(W, H), x = c.getContext('2d');
-    sym(x, cx, [[0, 4], [70, 18], [190, 74], [284, 156], [282, 220], [204, 290], [112, 344], [0, 362]], metal(x, cx, 284, DARK));
-    sym(x, cx, [[0, 44], [60, 60], [150, 112], [204, 172], [150, 244], [70, 292], [0, 306]], metal(x, cx, 204, RED));
-    x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 2; for (let r = 60; r < 260; r += 40) { x.beginPath(); x.moveTo(cx - r, 172); x.lineTo(cx + r, 172); x.stroke(); }
-    const g = x.createRadialGradient(cx, 172, 4, cx, 172, 52); g.addColorStop(0, '#fff6d0'); g.addColorStop(0.25, '#ff8a2a'); g.addColorStop(0.6, '#b3100a'); g.addColorStop(1, '#2a0606');
-    oval(x, cx, 172, 50, 50, g, '#000');
-    const T = [[-130, 118], [130, 118], [-212, 186], [212, 186], [-138, 252], [138, 252], [-64, 300], [64, 300], [0, 62]];
-    for (const [dx, dy] of T) turret(x, cx + dx, dy, dx === 0 ? 20 : 16, dx === 0);
-    for (const s of [1, -1]) for (const [dx, dy] of [[80, 336], [170, 296]]) { oval(x, cx + s * dx, dy, 14, 8, '#191a22'); oval(x, cx + s * dx, dy, 9, 4, '#ff7a2a'); }
-    return { c, core: [cx, 172], guns: T.map(([dx, dy]) => [cx + dx, dy - 20]), nozzles: [[cx - 80, 338], [cx + 80, 338], [cx - 170, 298], [cx + 170, 298]] };
-  },
-  // 卖墙：悬停的空中战舰
   ship() {
     const W = 240, H = 460, cx = 120, c = mk(W, H), x = c.getContext('2d');
     for (const s of [1, -1]) for (const y of [190, 320]) { pod(x, cx + s * 86, y - 30, 28, 70, RED); oval(x, cx + s * 86, y + 36, 9, 5, '#ff7a2a'); }
@@ -166,33 +124,6 @@ function texFx() {
   };
 }
 // 海面（可无缝平铺）、岛屿、云
-function texOcean() {
-  const S = 512, c = mk(S, S), x = c.getContext('2d'), r = rng32(11);
-  x.fillStyle = '#0d4672'; x.fillRect(0, 0, S, S);
-  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) fn(ox, oy); };
-  for (let i = 0; i < 46; i++) {
-    const px = r() * S, py = r() * S, rad = 40 + r() * 120, light = r() < 0.5;
-    wrap((ox, oy) => { const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad); g.addColorStop(0, light ? 'rgba(30,120,165,0.28)' : 'rgba(4,30,70,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px + ox - rad, py + oy - rad, rad * 2, rad * 2); });
-  }
-  for (let i = 0; i < 520; i++) {
-    const px = r() * S, py = r() * S, len = 4 + r() * 14, a = 0.1 + r() * 0.35;
-    x.strokeStyle = `rgba(190,235,255,${a})`; x.lineWidth = 1 + r() * 1.2;
-    wrap((ox, oy) => { x.beginPath(); x.arc(px + ox, py + oy + len, len, -Math.PI * 0.72, -Math.PI * 0.28); x.stroke(); });
-  }
-  return c;
-}
-function texIsland(seed) {
-  const S = 340, c = mk(S, S), x = c.getContext('2d'), r = rng32(seed), n = 28, R = [];
-  for (let i = 0; i < n; i++) R.push(0.62 + r() * 0.38);
-  for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) R[i] = (R[i] + R[(i + 1) % n] + R[(i + n - 1) % n]) / 3;
-  const shape = (sc) => { x.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * TAU, rr = R[i % n] * sc; const px = S / 2 + Math.cos(a) * rr, py = S / 2 + Math.sin(a) * rr * 0.8; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); };
-  const sh = x.createRadialGradient(S / 2, S / 2, 40, S / 2, S / 2, S / 2); sh.addColorStop(0, 'rgba(70,200,210,0.55)'); sh.addColorStop(0.75, 'rgba(50,170,200,0.3)'); sh.addColorStop(1, 'rgba(40,150,190,0)');
-  x.fillStyle = sh; x.fillRect(0, 0, S, S);
-  shape(150); x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 5; x.stroke(); x.fillStyle = '#dcc68e'; x.fill();
-  shape(128); const g = x.createRadialGradient(S / 2 - 30, S / 2 - 30, 10, S / 2, S / 2, 140); g.addColorStop(0, '#5a9a42'); g.addColorStop(1, '#2b5f27'); x.fillStyle = g; x.fill();
-  for (let i = 0; i < 90; i++) { const a = r() * TAU, d = r() * 100, px = S / 2 + Math.cos(a) * d, py = S / 2 + Math.sin(a) * d * 0.8, rr = 4 + r() * 9; oval(x, px, py, rr, rr, `rgba(${20 + r() * 20},${60 + r() * 40},${20 + r() * 20},0.75)`); }
-  return c;
-}
 function texCloud(seed) {
   const c = mk(320, 180), x = c.getContext('2d'), r = rng32(seed);
   for (let i = 0; i < 22; i++) { const px = 50 + r() * 220, py = 60 + r() * 60, rad = 24 + r() * 40, g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); }
@@ -201,11 +132,12 @@ function texCloud(seed) {
 
 // 敌机参数：生命值、绘制宽度（单位 u）、碰撞半径、分值
 const KIND = {
-  small: { hp: 3, w: 54, r: 22, boom: 0.8 },
-  mid: { hp: 18, w: 92, r: 38, boom: 1.4 },
-  heavy: { hp: 64, w: 150, r: 60, boom: 2.2 },
-  boss: { hp: 420, w: 330, r: 120, boom: 4 },
+  small: { hp: 3, w: 54, r: 22, boom: 0.8, sc: 0.56, thp: 0 },
+  mid: { hp: 18, w: 92, r: 38, boom: 1.4, sc: 0.6, thp: 5 },
+  heavy: { hp: 64, w: 150, r: 60, boom: 2.2, sc: 0.62, thp: 9 },
+  boss: { hp: 420, w: 330, r: 120, boom: 4, sc: 0.95, thp: 22 },
 };
+const GROUND = { aa: { tur: 2, hp: 4, pal: 'olive', r: 9 }, sam: { tur: 3, hp: 5, pal: 'olive', r: 9 }, tank: { tur: 0, hp: 3, pal: 'olive', r: 8 }, naval: { tur: 1, hp: 4, pal: 'navy', r: 9 } }; // 地面目标 → 炮塔样式
 const WIN = 5 * 60000; // 价格轴：近 5 分钟高低区间（15 分钟太长，平静时一分钟只动十几像素，看不出前进后退）
 const SHIP_W = 105, SHIP_HH = SHIP_W * 460 / 240 / 2; // 卖墙战舰的绘制宽度、半高（单位 u，乘以档位缩放）
 
@@ -223,9 +155,9 @@ export class ShmupBattle {
     this._init().catch((e) => console.warn('空战版初始化失败', e));
   }
   _clear() {
-    this.E = []; this.PB = []; this.EB = []; this.FX = []; this.SM = []; this.beams = []; this.rings = []; this.isl = []; this.clouds = []; this.kills = []; this.delay = [];
+    this.E = []; this.PB = []; this.EB = []; this.FX = []; this.SM = []; this.beams = []; this.rings = []; this.clouds = []; this.G = []; this.kills = []; this.delay = [];
     this.wing = []; this.spawnCd = 0; this.idleCd = 1; this.fireCd = 0; this.waveCd = 0; this.lightCd = 6; this.shieldA = 0; this.warnT = 0; this.cele = null;
-    this.player = null; this.scroll = 0;
+    this.player = null; this.scroll = 0; this.squad = null; this.chunks = new Map(); this.emit = [];
   }
   async _init() {
     const P = await import(PIXI_URL);
@@ -238,14 +170,15 @@ export class ShmupBattle {
     const T = (c) => P.Texture.from(c, true);
     const fx = texFx(); this.tx = {}; for (const [k, v] of Object.entries(fx)) this.tx[k] = T(v);
     this.art = {}; for (const k of Object.keys(ART)) { const a = ART[k](); this.art[k] = { ...a, tex: T(a.c), w: a.c.width, h: a.c.height }; }
-    this.tx.ocean = T(texOcean()); this.tx.isl = [3, 17, 29].map((s) => T(texIsland(s))); this.tx.cloud = [5, 9, 23].map((s) => T(texCloud(s)));
+    this.T = T; this.designs = new Map(); this.turTex = new Map(); this.worldSeed = hash32('cw' + Date.now()); this.siege = null;
+    this.tx.cloud = [5, 9, 23].map((s) => T(texCloud(s)));
     // 图层（从下到上）
     const C = () => new P.Container(), st = this.stage = C(), world = this.world = C(); st.addChild(world);
-    const L = this.L = {}; for (const k of ['ocean', 'isl', 'cloudLo', 'shadow', 'band', 'ships', 'enemy', 'pbul', 'player', 'fx', 'smoke', 'ebul', 'cloudHi', 'wx']) { L[k] = C(); world.addChild(L[k]); }
+    const L = this.L = {}; for (const k of ['ground', 'gun', 'cloudLo', 'shadow', 'band', 'ships', 'enemy', 'tur', 'pbul', 'player', 'fx', 'smoke', 'ebul', 'cloudHi', 'wx']) { L[k] = C(); world.addChild(L[k]); }
     const pool = (layer, tex, blend) => new Pool(P, L[layer], tex, blend);
     this.pl = {
-      ocean: pool('ocean', this.tx.ocean), isl: pool('isl'), cloudLo: pool('cloudLo'), shadow: pool('shadow'), band: pool('band', this.tx.band, 'add'), bandFx: pool('band', this.tx.blue, 'add'),
-      ships: pool('ships'), shipFx: pool('ships', this.tx.fire, 'add'), enemy: pool('enemy'), enemyFx: pool('enemy', this.tx.fire, 'add'),
+      ground: pool('ground'), gun: pool('gun'), gunFx: pool('gun', this.tx.fire, 'add'), cloudLo: pool('cloudLo'), shadow: pool('shadow'), band: pool('band', this.tx.band, 'add'), bandFx: pool('band', this.tx.blue, 'add'),
+      ships: pool('ships'), shipFx: pool('ships', this.tx.fire, 'add'), enemy: pool('enemy'), enemyFx: pool('enemy', this.tx.fire, 'add'), tur: pool('tur'),
       pbul: pool('pbul', this.tx.vul, 'add'), beam: pool('pbul', this.tx.beam, 'add'), mis: pool('pbul', this.tx.mis), player: pool('player'), playerFx: pool('player', this.tx.flame, 'add'),
       fx: pool('fx', this.tx.fire, 'add'), smoke: pool('smoke', this.tx.smoke), ebul: pool('ebul', this.tx.eb, 'add'), cloudHi: pool('cloudHi'), rain: pool('wx', this.tx.line, 'add'),
     };
@@ -271,6 +204,7 @@ export class ShmupBattle {
     for (const s of [this.ovDark, this.ovRed, this.ovGold, this.ovFog, this.ovFlash]) { s.width = this.W; s.height = this.H; }
     this.ovDark.tint = 0x0a1020; this.ovRed.tint = 0x6a0c04; this.ovGold.tint = 0xffc870; this.ovFog.tint = 0xd8e0ea; this.ovFlash.tint = 0xffffff;
     this.yTop = this.H * 0.34; this.yBot = this.H * 0.86;
+    if (!this.ter || Math.abs(this.ter.W - this.W) > 1 || Math.abs(this.ter.u - this.u) > 0.01) this._newTerrain();
     if (!this.player) this.player = { x: this.W / 2, y: this.yBot + 60 * this.u, vx: 0, bank: 0, hit: 0 };
     else if (oW && oH) { const sx = this.W / oW, sy = this.H / oH; for (const o of [this.player, ...this.E, ...this.wing]) { o.x *= sx; o.y *= sy; } }
   }
@@ -285,7 +219,7 @@ export class ShmupBattle {
   setWeather(w) { Object.assign(this.wxT, w); }
   setCamFollow() {}
   setWalls(w) { this.walls = w || []; }
-  setSiege() {}
+  setSiege(s) { this.siege = s && s.side ? s.side : null; if (this.ter) this.ter.setMood(this.siege); } // 多头攻城 → 多飞过敌方工业区 / 基地；空头攻城 → 多在海上
   setCastle() {}
   seedMemory() {}
   clearMemory() {}
@@ -340,6 +274,7 @@ export class ShmupBattle {
   _spawn(kind, usd) {
     const { W, H, u } = this, K = KIND[kind];
     const e = { kind, hp: K.hp, max: K.hp, t: 0, flash: 0, fireCd: rand(0.6, 1.6), r: K.r * u, w: K.w * u };
+    if (kind !== 'boss' || !this.E.some((x) => x.kind === 'boss' && x.hp > 0)) this._dress(e, kind === 'small' ? this._squadSeed() : hash32(kind + Math.random()));
     if (kind === 'small') {
       e.x = rand(W * 0.08, W * 0.92); e.y = -40 * u; e.path = Math.random() < 0.5 ? 'dive' : 'swoop'; e.vy = rand(110, 170) * u; e.ph = rand(0, TAU); e.amp = rand(30, 90) * u; e.x0 = e.x;
       if (e.path === 'swoop') { e.side = e.x < W / 2 ? 1 : -1; }
@@ -355,7 +290,8 @@ export class ShmupBattle {
   }
   _wave() { // 空军总攻：V 字编队
     const { W, u } = this, cx = rand(W * 0.2, W * 0.8), dir = Math.random() < 0.5 ? -1 : 1;
-    for (let i = 0; i < 5; i++) { const off = i - 2; this.E.push({ kind: 'small', hp: 3, max: 3, t: 0, flash: 0, fireCd: rand(0.5, 1.5), r: 22 * u, w: 54 * u, x: cx + off * 46 * u, x0: cx + off * 46 * u, y: -40 * u - Math.abs(off) * 34 * u, path: 'form', vy: 150 * u, drift: dir * 30 * u, ph: 0, amp: 0 }); }
+    const seed = hash32('wave' + Math.random()); // 一个编队 = 同一款飞机
+    for (let i = 0; i < 5; i++) { const off = i - 2, e = { kind: 'small', hp: 3, max: 3, t: 0, flash: 0, fireCd: rand(0.5, 1.5), x: cx + off * 46 * u, x0: cx + off * 46 * u, y: -40 * u - Math.abs(off) * 34 * u, path: 'form', vy: 150 * u, drift: dir * 30 * u, ph: 0, amp: 0 }; this._dress(e, seed); this.E.push(e); }
   }
   _aim(x, y, spd, n = 1, spread = 0.18, big = false) {
     if (this.EB.length > 320) return;
@@ -363,10 +299,52 @@ export class ShmupBattle {
     for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * spread; this.EB.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, big }); }
   }
   _ringShot(x, y, n, spd, a0 = 0, big = false) { if (this.EB.length > 320) return; for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU; this.EB.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, big }); } }
-  _gunPos(e, i) { // 敌机炮口的屏幕坐标（贴图坐标 → 旋转 180° 后的屏幕坐标）
-    const a = this.art[e.kind], g = a.guns ? a.guns[i % a.guns.length] : [a.w / 2, 0], k = e.w / a.w;
-    return [e.x - (g[0] - a.w / 2) * k, e.y - (g[1] - a.h / 2) * k];
+  _gunPos(e, i) { // 敌机炮口的屏幕坐标：优先用还活着的炮塔（沿炮管方向），否则用机身上的固定炮口
+    const a = e.art, k = e.w / a.w, live = e.tur ? e.tur.filter((t) => t.hp > 0) : [];
+    if (live.length) { const t = live[i % live.length], [x, y] = this._at(e, t.x, t.y), m = t.r * 2 * k; return [x + Math.cos(t.a) * m, y + Math.sin(t.a) * m]; }
+    const g = a.guns && a.guns.length ? a.guns[i % a.guns.length] : [a.w / 2, a.h];
+    return this._at(e, g[0], g[1]);
   }
+  _at(e, gx, gy) { const a = e.art, k = e.w / a.w; return [e.x - (gx - a.w / 2) * k, e.y - (gy - a.h / 2) * k]; } // 贴图坐标 → 屏幕坐标（敌机旋转 180°）
+
+  // ---------- 组件化敌机 ----------
+  // 小飞机按「编队」换款：同一款连续来 5～12 架，然后换下一款
+  _squadSeed() { if (!this.squad || this.squad.left <= 0) this.squad = { seed: hash32('sq' + Math.random()), left: (5 + Math.random() * 8) | 0 }; this.squad.left--; return this.squad.seed; }
+  _design(kind, seed) {
+    const key = kind + ':' + seed; let d = this.designs.get(key);
+    if (!d) { const art = kind === 'boss' ? buildBoss(seed) : buildAircraft(kind, seed); art.tex = this.T(art.c); art.key = key; d = { art, last: 0 }; this.designs.set(key, d); }
+    d.last = this.t; return d.art;
+  }
+  _dress(e, seed) {
+    const K = KIND[e.kind], a = this._design(e.kind, seed), u = this.u;
+    e.art = a; e.w = a.w * K.sc * u; if (e.kind === 'boss') e.w = Math.min(e.w, this.W * 0.94);
+    e.r = Math.max(K.r * u * 0.6, a.r * e.w / a.w);
+    e.tur = K.thp ? a.turrets.map((t) => ({ x: t.x, y: t.y, type: t.type, r: t.r, hp: K.thp, a: Math.PI / 2, cd: rand(0.4, 2), fl: 0 })) : null;
+  }
+  _turTex(type, pal, r) { const rr = Math.max(6, Math.round(r / 2) * 2), key = type + pal + rr; let t = this.turTex.get(key); if (!t) { const c = turretTex(type, pal, rr); t = { tex: this.T(c.c), ax: c.ax, ay: c.ay, s: r / rr }; this.turTex.set(key, t); } return t; }
+  _gc() { // 不再出现的飞机款式：贴图释放掉，避免显存越积越多
+    const used = new Set(this.E.map((e) => e.art && e.art.key));
+    for (const [k, d] of this.designs) if (!used.has(k) && this.t - d.last > 8) { d.art.tex.destroy(true); this.designs.delete(k); }
+  }
+
+  // ---------- 无限地形 ----------
+  _newTerrain() {
+    for (const c of this.chunks.values()) c.tex.destroy(true);
+    this.chunks.clear(); this.G = []; this.emit = [];
+    this.ter = new Terrain(this.worldSeed, this.W, this.u, Math.min(this.res, 1.5)); this.ter.setMood(this.siege);
+  }
+  _chunks(sync) { // 需要的块：屏幕覆盖的 + 上方预备一块；每帧最多新生成一块（约 4ms）
+    const CH = this.ter.CH, i0 = Math.floor(this.scroll / CH), i1 = Math.floor((this.scroll + this.H) / CH) + 1;
+    for (let i = i0; i <= i1; i++) if (!this.chunks.has(i)) {
+      const c = this.ter.chunk(i); c.tex = this.T(c.canvas); c.canvas = null; this.chunks.set(i, c);
+      for (const s of c.spawns) { const G = GROUND[s.kind]; this.G.push({ x: s.x, d: s.d, kind: s.kind, hp: G.hp, a: Math.PI / 2 + rand(-1, 1), cd: rand(1, 4), fl: 0, burn: 0 }); }
+      for (const e of c.emit) this.emit.push(e);
+      if (!sync) break;
+    }
+    for (const [i, c] of this.chunks) if ((i + 1) * CH < this.scroll - 20) { c.tex.destroy(true); this.chunks.delete(i); }
+    this.G = this.G.filter((g) => g.d > this.scroll - 60 * this.u); this.emit = this.emit.filter((e) => e.d > this.scroll - 60 * this.u);
+  }
+  _gy(d) { return this.H - (d - this.scroll); } // 地面世界距离 → 屏幕 y
   _enemyShoot(usd) { // 每笔卖单：随机一架敌机开火（越大的单弹越多）
     const vis = this.E.filter((e) => e.y > 0 && e.y < this.H * 0.7 && e.hp > 0); if (!vis.length) return;
     const e = vis[(Math.random() * vis.length) | 0], n = clamp(1 + Math.floor(Math.log2(usd / this.th.small)), 1, 7);
@@ -413,9 +391,20 @@ export class ShmupBattle {
     if (this.cele && (this.cele.t += dt) > 3) this.cele = null;
     const act = this.activity, spd = (42 + 46 * Math.min(2, act.blue + act.red)) * u * (this.surge ? 1.4 : 1);
     this.scroll += spd * dt;
-    // 背景：岛屿、云
-    if ((this.islCd = (this.islCd ?? 2) - dt) <= 0) { this.islCd = rand(5, 12); const sc = rand(0.5, 1.1) * u * 1.4; this.isl.push({ x: rand(-0.05, 1.05) * W, y: -200 * sc, sc, i: (Math.random() * 3) | 0, rot: rand(0, TAU) }); }
-    for (const s of this.isl) s.y += spd * dt; this.isl = this.isl.filter((s) => s.y < H + 260 * s.sc);
+    // 地面：按块生成 / 回收；烟囱冒烟、油井火炬
+    this._chunks(this.chunks.size === 0);
+    if ((this.gcCd = (this.gcCd ?? 5) - dt) <= 0) { this.gcCd = 5; this._gc(); }
+    for (const em of this.emit) { const y = this._gy(em.d); if (y < -20 || y > H + 20) continue;
+      if (em.kind === 'smoke' && Math.random() < dt * 3) this._part(em.x, y, rand(4, 14) * u, spd * 0.35, rand(1.6, 2.6), rand(8, 14) * u, this.tx.smoke, 1.8, true);
+      else if (em.kind === 'fire' && Math.random() < dt * 14) this._part(em.x + rand(-2, 2) * u, y, rand(-6, 6) * u, spd * 0.85, rand(0.25, 0.45), rand(8, 14) * u, this.tx.fire, -0.3); }
+    // 地面目标：炮塔转向旗舰、按近 10 秒主动卖出强度开火；被打掉后冒烟
+    for (const g of this.G) {
+      const y = this._gy(g.d); g.fl = Math.max(0, g.fl - dt * 6);
+      if (g.hp <= 0) { if (g.burn > 0 && (g.burn -= dt) > 0 && Math.random() < dt * 5) this._part(g.x, y, rand(-4, 4) * u, spd * 0.4, rand(1, 1.8), rand(10, 16) * u, this.tx.smoke, 1.5, true); continue; }
+      if (y < 10 || y > H) continue;
+      const want = Math.atan2(p.y - y, p.x - g.x); g.a += Math.atan2(Math.sin(want - g.a), Math.cos(want - g.a)) * Math.min(1, dt * 2.5);
+      if ((g.cd -= dt) <= 0) { g.cd = rand(2.6, 5) / (0.35 + act.red); if (y > H * 0.04 && y < p.y - 90 * u) { const m = 14 * u; this._aim(g.x + Math.cos(g.a) * m, y + Math.sin(g.a) * m, (g.kind === 'sam' ? 150 : 200) * u, g.kind === 'aa' ? 2 : 1, 0.12, g.kind === 'sam'); } }
+    }
     if ((this.cloudCd = (this.cloudCd ?? 1) - dt) <= 0) { this.cloudCd = rand(2.5, 6) / (0.5 + this.wxv.storm + this.wxv.fog); const hi = Math.random() < 0.3; this.clouds.push({ x: rand(-0.1, 1.1) * W, y: -120 * u, sc: rand(0.8, 1.8) * u * 1.4, i: (Math.random() * 3) | 0, hi, v: hi ? 1.9 : 1.4 }); }
     for (const c of this.clouds) c.y += spd * c.v * dt; this.clouds = this.clouds.filter((c) => c.y < H + 200 * c.sc);
 
@@ -457,6 +446,7 @@ export class ShmupBattle {
     // 敌机移动、开火
     for (const e of this.E) {
       e.t += dt; e.flash = Math.max(0, e.flash - dt * 6);
+      if (e.tur) for (const t of e.tur) { t.fl = Math.max(0, t.fl - dt * 6); if (t.hp <= 0) continue; const [tx2, ty2] = this._at(e, t.x, t.y), want = Math.atan2(p.y - ty2, p.x - tx2); t.a += Math.atan2(Math.sin(want - t.a), Math.cos(want - t.a)) * Math.min(1, dt * 3); }
       if (e.kind === 'small') {
         if (e.path === 'dive') { e.y += e.vy * dt; e.x = e.x0 + Math.sin(e.t * 1.6 + e.ph) * e.amp; }
         else if (e.path === 'swoop') { e.y += e.vy * dt * (e.y > H * 0.45 ? 0.6 : 1); e.x += e.side * Math.max(0, (e.y - H * 0.25) / H) * 260 * u * dt; }
@@ -492,7 +482,12 @@ export class ShmupBattle {
         b.vx += ax * Math.min(1, dt * 3.5); b.vy += ay * Math.min(1, dt * 3.5); if (Math.random() < 0.6) this._part(b.x, b.y, 0, 0, 0.5, rand(8, 14) * u, this.tx.smoke, 1.2, true);
       }
       b.x += b.vx * dt; b.y += b.vy * dt;
-      for (const e of this.E) if (e.hp > 0 && Math.abs(e.x - b.x) < e.r && Math.abs(e.y - b.y) < e.r * 0.9) { e.hp -= b.dmg; e.flash = 1; b.dead = true; this._part(b.x, b.y, rand(-30, 30) * u, rand(-30, 30) * u, 0.15, (b.kind === 'mis' ? 30 : 12) * u, this.tx.fire); if (b.kind === 'mis') this._explode(b.x, b.y, 0.6); break; }
+      for (const e of this.E) if (e.hp > 0 && Math.abs(e.x - b.x) < e.r && Math.abs(e.y - b.y) < e.r * 0.9) {
+        b.dead = true; const k = e.w / e.art.w; let ht = null;
+        if (e.tur) for (const t of e.tur) if (t.hp > 0) { const [tx2, ty2] = this._at(e, t.x, t.y); if (Math.hypot(tx2 - b.x, ty2 - b.y) < t.r * k * 1.8) { ht = t; break; } }
+        if (ht) { ht.hp -= b.dmg; ht.fl = 1; if (ht.hp <= 0) { const [tx2, ty2] = this._at(e, ht.x, ht.y); this._explode(tx2, ty2, 0.7); e.hp -= KIND[e.kind].thp * 0.6; e.flash = 1; } } // 打掉炮塔：这一门炮不再开火，本体也受伤
+        else { e.hp -= b.dmg; e.flash = 1; } this._part(b.x, b.y, rand(-30, 30) * u, rand(-30, 30) * u, 0.15, (b.kind === 'mis' ? 30 : 12) * u, this.tx.fire); if (b.kind === 'mis') this._explode(b.x, b.y, 0.6); break; }
+      if (!b.dead && b.kind !== 'mis') for (const g of this.G) if (g.hp > 0) { const gy = this._gy(g.d); if (Math.abs(g.x - b.x) < GROUND[g.kind].r * u * 1.6 && Math.abs(gy - b.y) < GROUND[g.kind].r * u * 1.6) { b.dead = true; g.hp -= b.dmg; g.fl = 1; if (g.hp <= 0) { this._explode(g.x, gy, 0.9); g.burn = 5; if (Math.random() < 0.4) this.onBoom && this.onBoom('red', 1); } break; } }
       if (!b.dead) for (const V of this.WV.values()) if (V.side === 'red' && V.st === 'up' && Math.abs(V.x - b.x) < SHIP_W * 0.4 * u * V.sc && Math.abs(V.y - b.y) < SHIP_HH * u * V.sc) { b.dead = true; V.hit = 1; if (Math.random() < 0.5) this._part(b.x, b.y, rand(-60, 60) * u, rand(-20, 40) * u, 0.18, 14 * u, this.tx.fire); break; }
       if (b.y < -40 || b.x < -40 || b.x > W + 40 || b.y > H + 40 || b.life <= 0) b.dead = true;
     }
@@ -575,10 +570,13 @@ export class ShmupBattle {
     const sx = this.shake ? rand(-1, 1) * this.shake : 0, sy = this.shake ? rand(-1, 1) * this.shake : 0; this.world.position.set(sx, sy);
     for (const k in pl) pl[k].begin();
     const tone = this.wxv.tone || 0, seaT = mixNum(mixNum(0xffffff, tone >= 0 ? 0xd8fff0 : 0xe8d8e8, Math.abs(tone) * 0.6), 0x4a5a90, night * 0.75), planeT = mixNum(0xffffff, 0x9aa8d0, night * 0.6);
-    // 海面
-    const S = 512, off = this.scroll % S;
-    for (let y = off - S; y < H + S; y += S) for (let x = -20; x < W + S; x += S) { const s = pl.ocean.get(); s.anchor.set(0); s.position.set(x, y); s.tint = seaT; }
-    for (const s of this.isl) { const o = pl.isl.get(tx.isl[s.i]); o.position.set(s.x, s.y); o.scale.set(s.sc); o.rotation = s.rot; o.tint = seaT; }
+    // 地面（地形块）+ 地面炮台
+    if (this.ter) { const CH = this.ter.CH; for (const [i, c] of this.chunks) { const o = pl.ground.get(c.tex); o.anchor.set(0); o.position.set(0, this._gy((i + 1) * CH) - 0.5); o.width = W; o.height = CH + 1; o.tint = seaT; } }
+    for (const g of this.G) {
+      const y = this._gy(g.d); if (y < -30 || y > H + 30) continue; const G = GROUND[g.kind];
+      if (g.hp <= 0) { const o = pl.gun.get(tx.smoke); o.position.set(g.x, y); o.scale.set(G.r * u * 2.6 / 64); o.tint = 0x000000; o.alpha = 0.55; continue; }
+      const T = this._turTex(G.tur, G.pal, G.r * 1.25), o = pl.gun.get(T.tex); o.anchor.set(T.ax, T.ay); o.position.set(g.x, y); o.scale.set(u * T.s); o.rotation = g.a + Math.PI / 2; o.tint = g.fl > 0.5 ? 0xffd0c0 : seaT;
+    }
     for (const c of this.clouds) { const o = (c.hi ? pl.cloudHi : pl.cloudLo).get(tx.cloud[c.i]); o.position.set(c.x, c.y); o.scale.set(c.sc); o.alpha = (c.hi ? 0.35 : 0.55) * (1 - night * 0.5); o.tint = planeT; }
     const shadow = (tex, x, y, w, rot, k = 0.62) => { const o = pl.shadow.get(tex); o.position.set(x + 34 * u * k, y + 70 * u * k); o.scale.set(w / tex.width * 0.7); o.rotation = rot; o.tint = 0x000000; o.alpha = 0.28; };
     // 买墙：能量护盾带
@@ -594,10 +592,11 @@ export class ShmupBattle {
     }
     // 敌机
     for (const e of this.E) {
-      const a = this.art[e.kind]; shadow(a.tex, e.x, e.y, e.w, e.rot);
+      const a = e.art; shadow(a.tex, e.x, e.y, e.w, e.rot);
       if (a.nozzles) for (const n of a.nozzles) { const k = e.w / a.w, f = pl.enemyFx.get(tx.fire); f.position.set(e.x - (n[0] - a.w / 2) * k, e.y - (n[1] - a.h / 2) * k - 6 * u); f.scale.set((0.35 + 0.08 * Math.sin(this.t * 30 + n[0])) * e.w / 60); f.alpha = 0.85; }
       const o = pl.enemy.get(a.tex); o.position.set(e.x, e.y); o.scale.set(e.w / a.w); o.rotation = e.rot; o.tint = e.flash > 0.5 ? 0xffd0c0 : planeT;
-      if (e.kind === 'boss') { const g = pl.enemyFx.get(tx.red); g.position.set(e.x, e.y - (a.core[1] - a.h / 2) * e.w / a.w); g.scale.set(e.w / 160 * (1 + 0.15 * Math.sin(this.t * 6))); g.alpha = 0.8; }
+      if (e.tur) for (const t of e.tur) { if (t.hp <= 0) continue; const T = this._turTex(t.type, a.pal, t.r), [x2, y2] = this._at(e, t.x, t.y), q = pl.tur.get(T.tex); q.anchor.set(T.ax, T.ay); q.position.set(x2, y2); q.scale.set(T.s * e.w / a.w); q.rotation = t.a + Math.PI / 2; q.tint = t.fl > 0.5 ? 0xffd0c0 : planeT; }
+      if (e.kind === 'boss') { const g = pl.enemyFx.get(tx.red); g.position.set(e.x - (a.core[0] - a.w / 2) * e.w / a.w, e.y - (a.core[1] - a.h / 2) * e.w / a.w); g.scale.set(e.w / 160 * (1 + 0.15 * Math.sin(this.t * 6))); g.alpha = 0.8; }
       if (e.kind !== 'small' && e.hp < e.max) { const bar = pl.enemyFx.get(P.Texture.WHITE); bar.anchor.set(0, 0.5); bar.position.set(e.x - e.w * 0.4, e.y - e.w * 0.42); bar.width = e.w * 0.8 * (e.hp / e.max); bar.height = 3 * u; bar.tint = 0xff5040; bar.alpha = 0.8; }
     }
     // 旗舰 + 僚机
