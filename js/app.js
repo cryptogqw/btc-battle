@@ -1,13 +1,14 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=c1560f7c';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=c1560f7c';
-import { GLBattle } from './battle-gl.js?v=c1560f7c';
-import { ShmupBattle } from './shmup.js?v=c1560f7c';
-import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=c1560f7c';
-import { AudioController } from './music.js?v=c1560f7c';
-import { skyState } from './daynight.js?v=c1560f7c';
-import { initChat } from './chat.js?v=c1560f7c';
-import { WallTracker } from './walls.js?v=c1560f7c';
-import { Chronicle, renderReport } from './chronicle.js?v=c1560f7c';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=5a9ea3ab';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=5a9ea3ab';
+import { GLBattle } from './battle-gl.js?v=5a9ea3ab';
+import { ShmupBattle } from './shmup.js?v=5a9ea3ab';
+import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=5a9ea3ab';
+import { AudioController } from './music.js?v=5a9ea3ab';
+import { AirAudio } from './airaudio.js?v=5a9ea3ab';
+import { skyState } from './daynight.js?v=5a9ea3ab';
+import { initChat } from './chat.js?v=5a9ea3ab';
+import { WallTracker } from './walls.js?v=5a9ea3ab';
+import { Chronicle, renderReport } from './chronicle.js?v=5a9ea3ab';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -504,6 +505,7 @@ function showBanner(html, cls, ms = 2200, force = false) {
   bannerBusyUntil = now + ms;
   banner.innerHTML = html; banner.className = 'banner ' + cls;
   void banner.offsetWidth; banner.classList.add('show');
+  if (window.__audio && window.__audio.fx) window.__audio.fx('U01'); // 空战版：横幅弹出「嗖」
   clearTimeout(bannerT); bannerT = setTimeout(() => banner.classList.remove('show'), ms);
 }
 battle.onCast = (side, kind, mini) => audio.cast(side, kind, mini); // 法师施法 / 飞龙喷火
@@ -678,7 +680,8 @@ function refresh() {
 setInterval(refresh, 400);
 
 // ---------- 战争配乐 / 音效（默认开启；浏览器禁止无点击自动播放，首次点击/触摸/按键即解锁） ----------
-const audio = new AudioController();
+const audio = MODE === 'air' ? new AirAudio() : new AudioController(); // 空战版：MIDI 配乐 + 采样音效
+if (MODE === 'air') audio.attach(battle);
 window.__audio = audio; // 调试用
 const AKEY = 'cw_audio2'; // v2：默认开启（忽略旧版“默认关闭”时存下的设置）
 const AP = Object.assign({ music: true, sfx: true, vol: 75, muted: false }, JSON.parse(localStorage.getItem(AKEY) || '{}'));

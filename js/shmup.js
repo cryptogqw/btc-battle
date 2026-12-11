@@ -5,14 +5,15 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=c1560f7c';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=c1560f7c';
-import { skyState } from './daynight.js?v=c1560f7c';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2 } from './airkit.js?v=c1560f7c';
-import { Terrain } from './terrain.js?v=c1560f7c';
-const PIXI_URL = './vendor/pixi.js?v=c1560f7c';
+import { t as tr } from './i18n.js?v=5a9ea3ab';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=5a9ea3ab';
+import { skyState } from './daynight.js?v=5a9ea3ab';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2 } from './airkit.js?v=5a9ea3ab';
+import { Terrain } from './terrain.js?v=5a9ea3ab';
+const PIXI_URL = './vendor/pixi.js?v=5a9ea3ab';
 
 // ---------- 小工具 ----------
+const pick2 = (a) => a[(Math.random() * a.length) | 0];
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const mixNum = (a, b, k) => { const f = (s) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, k)); return (f(16) << 16) | (f(8) << 8) | f(0); };
@@ -222,6 +223,7 @@ export class ShmupBattle {
     this.boomF = { X1: K.frames.X1.map((c) => T(c)), X2: K.frames.X2.map((c) => T(c)) };
     this.k2 = K;
   }
+  _s(key, x, o) { if (this.snd) this.snd.fx(key, x == null ? 0.5 : x / this.W, o); } // 音效（x = 画面横坐标，决定左右声像）
   _pa() { const p = this.player; return (p && this.art.pose[p.pose || 'C']) || this.art.player; } // 旗舰当前姿态的贴图 + 挂点
   resize() {
     if (!this.R) return;
@@ -291,6 +293,7 @@ export class ShmupBattle {
   wallEvent(e) {
     const V = this.WV.get(e.id); if (!V || V.st !== 'up') return false;
     V.st = e.type; V.t0 = this.t;
+    if (this.snd) { if (e.type === 'eaten') { this._s(V.side === 'red' ? 'W04' : 'W07', V.x, { force: true }); this.snd.stinger(V.side === 'red' ? 'shipSunk' : 'shieldBroken'); } else this._s(V.side === 'red' ? 'W05' : 'W08', V.x); }
     if (e.type === 'eaten') {
       if (V.side === 'red') { for (let i = 0; i < 9; i++) this.delay.push({ t: i * 0.13, fn: () => this._explode(V.x + rand(-0.4, 0.4) * SHIP_W * this.u * V.sc, V.y + rand(-0.9, 0.9) * SHIP_HH * this.u * V.sc, rand(1, 2.2)) }); this.delay.push({ t: 1.2, fn: () => { this._explode(V.x, V.y, 4.5); this.shake = Math.max(this.shake, 12); this.onBoom && this.onBoom('red', 5); } }); }
       else { this.flash = 0.35; this.flashCol = 0x80c8ff; for (let i = 0; i < 40; i++) this._part(rand(0, this.W), V.y + rand(-8, 8), rand(-80, 80), rand(-160, 60), rand(0.6, 1.2), rand(6, 14), this.tx.blue); this.onBoom && this.onBoom('blue', 3); }
@@ -316,6 +319,7 @@ export class ShmupBattle {
       this.onWhale && this.onWhale('red', usd);
     }
     this.E.push(e);
+    if (kind === 'small') { this._s('E01', e.x, { vol: 0.8 }); this._s('E02', e.x, { vol: 0.8 }); } else if (kind === 'mid') this._s('E07', e.x); else if (kind === 'boss' && this.snd) this.snd.bossIn();
   }
   _wave() { // 空军总攻：V 字编队
     const { W, u } = this, cx = rand(W * 0.2, W * 0.8), dir = Math.random() < 0.5 ? -1 : 1;
@@ -381,20 +385,20 @@ export class ShmupBattle {
   _enemyShoot(usd) { // 每笔卖单：随机一架敌机开火（越大的单弹越多）
     const vis = this.E.filter((e) => e.y > 0 && e.y < this.H * 0.7 && e.hp > 0); if (!vis.length) return;
     const e = vis[(Math.random() * vis.length) | 0], n = clamp(1 + Math.floor(Math.log2(usd / this.th.small)), 1, 7);
-    const [gx, gy] = this._gunPos(e, (Math.random() * 9) | 0); this._aim(gx, gy, rand(170, 230) * this.u, n, 0.16, usd >= this.th.heavy);
+    const [gx, gy] = this._gunPos(e, (Math.random() * 9) | 0); this._aim(gx, gy, rand(170, 230) * this.u, n, 0.16, usd >= this.th.heavy); this._s(e.kind === 'small' ? 'E04' : pick2(['E09-single', 'E09-twin']), gx);
   }
   _barrage() { const { W, u } = this; for (let i = 0; i < 7; i++) this._aim(W * (0.1 + i * 0.13), -10, 240 * u, 3, 0.12, true); this.shake = Math.max(this.shake, 8); }
   _missiles(n) {
     const p = this.player, a = this._pa(), k = this._pk();
     for (let i = 0; i < n; i++) { const g = a.pods[i % 2]; this.PB.push({ kind: 'mis', x: p.x + (g[0] - a.w / 2) * k, y: p.y + (g[1] - a.h / 2) * k, vx: (i % 2 ? 1 : -1) * rand(120, 260) * this.u, vy: rand(-80, 40) * this.u, dmg: 6, life: 3, delay: Math.floor(i / 2) * 0.08 }); }
-    this.onCast && this.onCast('blue', 'shell', true);
+    this.onCast && this.onCast('blue', 'shell', true); this._s('P04', p.x);
   }
-  _laser(usd) { this.beams.push({ t: 0, dur: 1.1, w: (22 + 16 * Math.min(1, usd / this.th.whale)) * this.u }); this.onCast && this.onCast('blue', 'heavy'); this.shake = Math.max(this.shake, 3); }
+  _laser(usd) { this._s('P07', this.player.x); this.beams.push({ t: 0, dur: 1.1, w: (22 + 16 * Math.min(1, usd / this.th.whale)) * this.u }); this.onCast && this.onCast('blue', 'heavy'); this.shake = Math.max(this.shake, 3); }
   _bomb(usd) {
     const p = this.player; this.rings.push({ x: p.x, y: p.y, r: 0, t: 0, hitIds: new Set() });
     this.flash = 0.8; this.flashCol = 0xffffff; this.shake = 14; this.EB.length = 0;
     for (let i = 0; i < 30; i++) this._part(p.x, p.y, rand(-400, 400) * this.u, rand(-400, 400) * this.u, rand(0.5, 1), rand(18, 40), this.tx.white);
-    this.onWhale && this.onWhale('blue', usd);
+    this.onWhale && this.onWhale('blue', usd); this._s('P10-drop', p.x); this._s('P10-core', p.x, { delay: 0.35 }); this._s('P10-wave', p.x, { delay: 0.95 });
   }
   _pk() { return 200 * this.u / this.art.player.w; } // 旗舰贴图 → 屏幕缩放
 
@@ -408,8 +412,8 @@ export class ShmupBattle {
     if (!this.tx.deb || this.DB.length > 140) return; const u = this.u;
     for (let i = 0; i < n; i++) { const a = rand(0, TAU), sp = rand(60, 200) * u * Math.sqrt(power); this.DB.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.6, 1.1), max: 1, rot: rand(0, TAU), vr: rand(-9, 9), tex: this.tx.deb[(Math.random() * 8) | 0], size: rand(9, 16) * u * Math.min(2, 0.6 + power * 0.4) }); }
   }
-  _explode(x, y, power = 1) {
-    const u = this.u, tx = this.tx;
+  _explode(x, y, power = 1, quiet = false) {
+    const u = this.u, tx = this.tx; if (!quiet && this.snd) this.snd.explode(x / this.W, power);
     if (this.boomF) { // 手绘爆炸序列：小 / 中用 X1（10 帧 15fps），Boss、战舰沉没用 X2（12 帧 12fps）；再配几颗火星、碎片和烟
       const big = power >= 3, F = big ? this.boomF.X2 : this.boomF.X1;
       if (this.AN.length < 60) this.AN.push({ x, y, t: 0, F, fps: (big ? 12 : 15) * rand(0.9, 1.15), size: (big ? 75 : 85) * power * u, rot: big ? 0 : rand(-0.5, 0.5), flip: Math.random() < 0.5 });
@@ -455,7 +459,7 @@ export class ShmupBattle {
       if (g.hp <= 0) { if (g.burn > 0 && (g.burn -= dt) > 0 && Math.random() < dt * 5) this._part(g.x, y, rand(-4, 4) * u, spd * 0.4, rand(1, 1.8), rand(10, 16) * u, this.tx.smoke, 1.5, true); continue; }
       if (y < 10 || y > H) continue;
       const want = Math.atan2(p.y - y, p.x - g.x); g.a += Math.atan2(Math.sin(want - g.a), Math.cos(want - g.a)) * Math.min(1, dt * 2.5);
-      if ((g.cd -= dt) <= 0) { g.cd = rand(2.6, 5) / (0.35 + act.red); if (y > H * 0.04 && y < p.y - 90 * u) { const m = 14 * u; this._aim(g.x + Math.cos(g.a) * m, y + Math.sin(g.a) * m, (g.kind === 'sam' ? 150 : 200) * u, g.kind === 'aa' ? 2 : 1, 0.12, g.kind === 'sam'); } }
+      if ((g.cd -= dt) <= 0) { g.cd = rand(2.6, 5) / (0.35 + act.red); if (y > H * 0.04 && y < p.y - 90 * u) { const m = 14 * u; this._aim(g.x + Math.cos(g.a) * m, y + Math.sin(g.a) * m, (g.kind === 'sam' ? 150 : 200) * u, g.kind === 'aa' ? 2 : 1, 0.12, g.kind === 'sam'); this._s({ aa: 'G01', sam: 'G02', tank: 'G03', naval: 'G04' }[g.kind], g.x, { vol: 0.8 }); } }
     }
     if ((this.cloudCd = (this.cloudCd ?? 1) - dt) <= 0) { this.cloudCd = rand(2.5, 6) / (0.5 + this.wxv.storm + this.wxv.fog); const hi = Math.random() < 0.3; this.clouds.push({ x: rand(-0.1, 1.1) * W, y: -120 * u, sc: rand(0.8, 1.8) * u * 1.4, i: (Math.random() * 3) | 0, hi, v: hi ? 1.9 : 1.4 }); }
     for (const c of this.clouds) c.y += spd * c.v * dt; this.clouds = this.clouds.filter((c) => c.y < H + 200 * c.sc);
@@ -475,6 +479,7 @@ export class ShmupBattle {
     { const b = p.bank, cur = p.pose || 'C'; let ps = cur === 'L' ? (b < -0.2 ? 'L' : 'C') : cur === 'R' ? (b > 0.2 ? 'R' : 'C') : (b < -0.35 ? 'L' : b > 0.35 ? 'R' : 'C'); if (cur === 'C' || cur === 'D') ps = b < -0.35 ? 'L' : b > 0.35 ? 'R' : 'C'; p.pose = this.front < 0.3 ? 'D' : ps; } // 左右移动切倾斜姿态（带回差，不来回闪）；多头明显弱势换受损版
     // 僚机：多军总攻时加入
     const wantWing = this.surge === 'blue' ? 4 : 0;
+    if (this.wing.length < wantWing && !this.wing.length) this._s('P13', p.x);
     while (this.wing.length < wantWing) { const i = this.wing.length, s = i % 2 ? 1 : -1, row = i >> 1; this.wing.push({ ox: s * (150 + row * 90) * u, oy: (40 + row * 50) * u, x: p.x + s * 200 * u, y: H + 80 * u, leave: false }); }
     if (!wantWing) for (const w of this.wing) w.leave = true;
     for (const w of this.wing) { const wx = w.leave ? w.x + Math.sign(w.ox) * 300 * u : p.x + w.ox + Math.sin(this.t * 2 + w.ox) * 8 * u, wy = w.leave ? H + 120 * u : p.y + w.oy; w.x += (wx - w.x) * Math.min(1, dt * 2.5); w.y += (wy - w.y) * Math.min(1, dt * 2.5); }
@@ -486,9 +491,9 @@ export class ShmupBattle {
     if (this.fireCd <= 0) {
       this.fireCd = act.blue > 0.03 || this.burst ? 1 / (5 + 7 * Math.min(1.5, act.blue)) : 0.34;
       if (this.burst) this.burst--;
-      const a = this._pa(), k = this._pk(), streams = [[2, 0], [2, 0.06], [3, 0.08], [4, 0.09], [5, 0.1]][lvl - 1]; p.muz = 0.06; p.muzI = (p.muzI || 0) + 1;
+      const a = this._pa(), k = this._pk(), streams = [[2, 0], [2, 0.06], [3, 0.08], [4, 0.09], [5, 0.1]][lvl - 1]; p.muz = 0.06; p.muzI = (p.muzI || 0) + 1; this._s('P01', p.x); this._s('P02', p.x); if (lvl > (this._lvl || 1)) this._s('P12', p.x); this._lvl = lvl;
       for (const [i, g] of a.guns.slice(0, 2).entries()) this.PB.push({ kind: 'vul', x: p.x + (g[0] - a.w / 2) * k, y: p.y + (g[1] - a.h / 2) * k, vx: 0, vy: -900 * u, dmg: 1 });
-      const n = streams[0] - 2, sp = streams[1];
+      const n = streams[0] - 2, sp = streams[1]; if (n > 0) this._s('P03', p.x);
       for (let i = 0; i < n; i++) { const off = (i - (n - 1) / 2) * sp; this.PB.push({ kind: 'pb', x: p.x, y: p.y - 60 * u, vx: Math.sin(off) * 760 * u, vy: -Math.cos(off) * 760 * u, dmg: 1 }); }
       for (const w of this.wing) this.PB.push({ kind: 'vul', x: w.x, y: w.y - 20 * u, vx: 0, vy: -900 * u, dmg: 1 });
     }
@@ -505,17 +510,17 @@ export class ShmupBattle {
         else if (e.path === 'swoop') { e.y += e.vy * dt * (e.y > H * 0.45 ? 0.6 : 1); e.x += e.side * Math.max(0, (e.y - H * 0.25) / H) * 260 * u * dt; }
         else { e.y += e.vy * dt; e.x += e.drift * dt; }
         e.rot = Math.PI + (e.path === 'swoop' ? -e.side * clamp((e.y - H * 0.25) / H, 0, 0.6) : Math.cos(e.t * 1.6 + e.ph) * 0.25 * (e.amp / (90 * u)));
-        if ((e.fireCd -= dt) <= 0) { e.fireCd = rand(1.6, 3.2) / (0.4 + act.red); if (e.y > 20 && e.y < p.y - 120 * u) this._aim(e.x, e.y + 10 * u, 200 * u); }
+        if ((e.fireCd -= dt) <= 0) { e.fireCd = rand(1.6, 3.2) / (0.4 + act.red); if (e.y > 20 && e.y < p.y - 120 * u) { this._aim(e.x, e.y + 10 * u, 200 * u); this._s('E04', e.x, { vol: 0.7 }); } }
       } else {
         const leaving = e.t > e.stay; e.y += ((leaving ? -300 * u : e.ty) - e.y) * Math.min(1, dt * (leaving ? 0.5 : 0.9));
         e.x = e.x0 + Math.sin(e.t * (e.kind === 'boss' ? 0.35 : 0.6) + e.ph) * (e.kind === 'boss' ? W * 0.18 : 80 * u);
         e.x0 = clamp(e.x0, e.w * 0.5, W - e.w * 0.5); e.rot = Math.PI + Math.cos(e.t * 0.6 + e.ph) * 0.06;
         if ((e.fireCd -= dt) <= 0 && e.y > 0) {
           const r = 0.5 + act.red;
-          if (e.kind === 'mid') { e.fireCd = rand(1.4, 2.4) / r; for (let i = 0; i < 2; i++) { const [gx, gy] = this._gunPos(e, i); this._aim(gx, gy, 210 * u, 3, 0.14); } }
-          else if (e.kind === 'heavy') { e.fireCd = rand(2.2, 3.2) / r; const [gx, gy] = this._gunPos(e, 0); this._ringShot(gx, gy, 14, 170 * u, e.t); this.onCast && this.onCast('red', 'heavy', true); }
+          if (e.kind === 'mid') { e.fireCd = rand(1.4, 2.4) / r; for (let i = 0; i < 2; i++) { const [gx, gy] = this._gunPos(e, i); this._aim(gx, gy, 210 * u, 3, 0.14); } this._s('E05', e.x); }
+          else if (e.kind === 'heavy') { e.fireCd = rand(2.2, 3.2) / r; const [gx, gy] = this._gunPos(e, 0); this._ringShot(gx, gy, 14, 170 * u, e.t); this.onCast && this.onCast('red', 'heavy', true); this._s('E06', e.x); }
           else { e.fireCd = rand(0.7, 1.1) / r; e.pat = (e.pat || 0) + 1; const [cx, cy] = [e.x, e.y + 10 * u];
-            if (e.pat % 3 === 0) this._ringShot(cx, cy, 22, 160 * u, e.t * 0.7, true); else for (let i = 0; i < 4; i++) { const [gx, gy] = this._gunPos(e, (e.pat * 2 + i) % 8); this._aim(gx, gy, 230 * u, 3, 0.12); } }
+            if (e.pat % 3 === 0) { this._ringShot(cx, cy, 22, 160 * u, e.t * 0.7, true); this._s('E13', cx); } else { this._s(pick2(['E09-heavy', 'E09-quad', 'E09-laser', 'E09-missile']), cx); for (let i = 0; i < 4; i++) { const [gx, gy] = this._gunPos(e, (e.pat * 2 + i) % 8); this._aim(gx, gy, 230 * u, 3, 0.12); } } }
         }
         if (leaving && e.y < -200 * u) e.gone = true;
       }
@@ -524,7 +529,7 @@ export class ShmupBattle {
     // 卖墙战舰的炮塔开火
     for (const V of this.WV.values()) if (V.side === 'red' && V.st === 'up' && V.a > 0.8 && (V.fireCd = (V.fireCd ?? 1) - dt) <= 0) {
       V.fireCd = rand(1.2, 2.2) / (0.6 + act.red) / V.tier; const i = (Math.random() * 4) | 0, [gx, gy] = this._shipGun(V, i);
-      this._aim(gx, gy, 200 * u, V.tier, 0.15, true); if (V.tur) V.tur[i].fl = 1;
+      this._aim(gx, gy, 200 * u, V.tier, 0.15, true); if (V.tur) V.tur[i].fl = 1; this._s('W02', gx);
     }
     // 我方子弹 / 导弹 / 激光 / 炸弹 → 命中判定
     for (const b of this.PB) {
@@ -538,10 +543,10 @@ export class ShmupBattle {
       for (const e of this.E) if (e.hp > 0 && Math.abs(e.x - b.x) < e.r && Math.abs(e.y - b.y) < e.r * 0.9) {
         b.dead = true; const k = e.w / e.art.w; let ht = null;
         if (e.tur) for (const t of e.tur) if (t.hp > 0) { const [tx2, ty2] = this._at(e, t.x, t.y); if (Math.hypot(tx2 - b.x, ty2 - b.y) < t.r * k * 1.8) { ht = t; break; } }
-        if (ht) { ht.hp -= b.dmg; ht.fl = 1; if (ht.hp <= 0) { const [tx2, ty2] = this._at(e, ht.x, ht.y); this._explode(tx2, ty2, 0.7); e.hp -= KIND[e.kind].thp * 0.6; e.flash = 1; } } // 打掉炮塔：这一门炮不再开火，本体也受伤
-        else { e.hp -= b.dmg; e.flash = 1; } this._part(b.x, b.y, rand(-30, 30) * u, rand(-30, 30) * u, 0.15, (b.kind === 'mis' ? 30 : 12) * u, this.tx.fire); if (b.kind === 'mis') this._explode(b.x, b.y, 0.6); break; }
-      if (!b.dead && b.kind !== 'mis') for (const g of this.G) if (g.hp > 0) { const gy = this._gy(g.d); if (Math.abs(g.x - b.x) < GROUND[g.kind].r * u * 1.6 && Math.abs(gy - b.y) < GROUND[g.kind].r * u * 1.6) { b.dead = true; g.hp -= b.dmg; g.fl = 1; if (g.hp <= 0) { this._explode(g.x, gy, 0.9); g.burn = 5; if (Math.random() < 0.4) this.onBoom && this.onBoom('red', 1); } break; } }
-      if (!b.dead) for (const V of this.WV.values()) if (V.side === 'red' && V.st === 'up' && Math.abs(V.x - b.x) < SHIP_W * 0.4 * u * V.sc && Math.abs(V.y - b.y) < SHIP_HH * u * V.sc) { b.dead = true; V.hit = 1; if (Math.random() < 0.5) this._part(b.x, b.y, rand(-60, 60) * u, rand(-20, 40) * u, 0.18, 14 * u, this.tx.fire); break; }
+        if (ht) { ht.hp -= b.dmg; ht.fl = 1; if (ht.hp <= 0) { const [tx2, ty2] = this._at(e, ht.x, ht.y); this._explode(tx2, ty2, 0.7, true); this._s('E18', tx2); e.hp -= KIND[e.kind].thp * 0.6; e.flash = 1; } } // 打掉炮塔：这一门炮不再开火，本体也受伤
+        else { e.hp -= b.dmg; e.flash = 1; } this._part(b.x, b.y, rand(-30, 30) * u, rand(-30, 30) * u, 0.15, (b.kind === 'mis' ? 30 : 12) * u, this.tx.fire); if (b.kind === 'mis') { this._explode(b.x, b.y, 0.6, true); this._s('P06', b.x); } else this._s('E14', b.x); break; }
+      if (!b.dead && b.kind !== 'mis') for (const g of this.G) if (g.hp > 0) { const gy = this._gy(g.d); if (Math.abs(g.x - b.x) < GROUND[g.kind].r * u * 1.6 && Math.abs(gy - b.y) < GROUND[g.kind].r * u * 1.6) { b.dead = true; g.hp -= b.dmg; g.fl = 1; if (g.hp <= 0) { this._explode(g.x, gy, 0.9, true); this._s('G05', g.x); g.burn = 5; if (Math.random() < 0.4) this.onBoom && this.onBoom('red', 1); } break; } }
+      if (!b.dead) for (const V of this.WV.values()) if (V.side === 'red' && V.st === 'up' && Math.abs(V.x - b.x) < SHIP_W * 0.4 * u * V.sc && Math.abs(V.y - b.y) < SHIP_HH * u * V.sc) { b.dead = true; V.hit = 1; this._s('W03', b.x, { vol: 0.7 }); if (Math.random() < 0.5) this._part(b.x, b.y, rand(-60, 60) * u, rand(-20, 40) * u, 0.18, 14 * u, this.tx.fire); break; }
       if (b.y < -40 || b.x < -40 || b.x > W + 40 || b.y > H + 40 || b.life <= 0) b.dead = true;
     }
     this.PB = this.PB.filter((b) => !b.dead);
@@ -552,6 +557,7 @@ export class ShmupBattle {
       for (const b of this.EB) if (Math.abs(b.x - bx) < bm.w && b.y < p.y) b.dead = true;
       bm.top = top;
     }
+    if (this.beams.some((b) => b.t >= b.dur)) this._s('P09', p.x);
     this.beams = this.beams.filter((b) => b.t < b.dur);
     for (const R of this.rings) {
       if (R.fx) { R.t += dt; R.r = R.t * R.sp; continue; } // 爆炸冲击环：只是特效
@@ -564,7 +570,7 @@ export class ShmupBattle {
       e.gone = true; const K = KIND[e.kind]; this._explode(e.x, e.y, K.boom);
       if (e.kind !== 'small') { for (let i = 0; i < (e.kind === 'boss' ? 10 : 3); i++) this.delay.push({ t: 0.1 + i * 0.12, fn: () => this._explode(e.x + rand(-1, 1) * e.w * 0.4, e.y + rand(-1, 1) * e.w * 0.25, K.boom * 0.6) }); this.onBoom && this.onBoom('red', K.boom * 1.4); }
       else if (Math.random() < 0.35) this.onBoom && this.onBoom('red', 1);
-      if (e.kind === 'boss') { this.flash = 0.7; this.flashCol = 0xffe0a0; this.shake = 16; }
+      if (e.kind === 'boss') { if (this.snd) this.snd.bossDown(e.x / this.W); this.flash = 0.7; this.flashCol = 0xffe0a0; this.shake = 16; }
     }
     this.E = this.E.filter((e) => !e.gone);
     // 敌方子弹 → 撞上旗舰的护盾
@@ -572,7 +578,7 @@ export class ShmupBattle {
     for (const b of this.EB) {
       b.x += b.vx * dt; b.y += b.vy * dt;
       const dx = b.x - p.x, dy = (b.y - p.y) * 1.3;
-      if (dx * dx + dy * dy < pr * pr) { b.dead = true; p.hit = 1; this.shieldA = 1; this._part(b.x, b.y, rand(-60, 60) * u, rand(-60, 60) * u, 0.25, rand(14, 24) * u, this.tx.blue); continue; }
+      if (dx * dx + dy * dy < pr * pr) { b.dead = true; p.hit = 1; this.shieldA = 1; this._s('P11', b.x); this._part(b.x, b.y, rand(-60, 60) * u, rand(-60, 60) * u, 0.25, rand(14, 24) * u, this.tx.blue); continue; }
       for (const w of this.wing) if (Math.abs(b.x - w.x) < 18 * u && Math.abs(b.y - w.y) < 18 * u) { b.dead = true; this._part(b.x, b.y, 0, 0, 0.2, 14 * u, this.tx.blue); }
       if (b.y > H + 30 || b.y < -60 || b.x < -30 || b.x > W + 30) b.dead = true;
     }
@@ -584,7 +590,7 @@ export class ShmupBattle {
     for (const A of this.AN) A.t += dt;
     this.FX = this.FX.filter((s) => s.life > 0); this.SM = this.SM.filter((s) => s.life > 0); this.DB = this.DB.filter((d) => d.life > 0); this.AN = this.AN.filter((A) => A.t * A.fps < A.F.length);
     // 战损：多军弱势时旗舰冒烟
-    if (this.front < 0.3 && Math.random() < (0.3 - this.front) * 6 * dt * 10) { const a = this._pa(), k = this._pk(), g = a.nozzles[(Math.random() * 2) | 0]; this._part(p.x + (g[0] - a.w / 2) * k * 0.6, p.y + (g[1] - a.h / 2) * k * 0.4, rand(-10, 10) * u, rand(40, 80) * u, rand(0.8, 1.4), rand(14, 26) * u, this.tx.smoke, 1.2, true); }
+    if (this.front < 0.3 && Math.random() < (0.3 - this.front) * 6 * dt * 10) { this._s('P16', p.x, { vol: 0.7 }); const a = this._pa(), k = this._pk(), g = a.nozzles[(Math.random() * 2) | 0]; this._part(p.x + (g[0] - a.w / 2) * k * 0.6, p.y + (g[1] - a.h / 2) * k * 0.4, rand(-10, 10) * u, rand(40, 80) * u, rand(0.8, 1.4), rand(14, 26) * u, this.tx.smoke, 1.2, true); }
     // 天气：暴风雨的闪电
     if (this.wxv.storm > 0.45 && (this.lightCd -= dt) <= 0) { this.lightCd = rand(3, 9) / this.wxv.storm; this.flash = Math.max(this.flash, 0.45); this.flashCol = 0xdde8ff; this.onWeather && this.onWeather('thunder', rand(0.2, 1.2)); }
     this.flash = Math.max(0, this.flash - dt * 1.6); this.shake = Math.max(0, this.shake - dt * 18); this.warnT = Math.max(0, this.warnT - dt);

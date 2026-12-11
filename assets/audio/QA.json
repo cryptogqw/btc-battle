@@ -1,0 +1,22 @@
+{
+  "midiFiles": 37,
+  "midiBytes": 114757,
+  "maxConcurrentNotesIncludingBothLeadsAndDrums": 12,
+  "WAV": 225,
+  "groups": {
+    "player": 53,
+    "enemy": 103,
+    "walls": 22,
+    "ground": 21,
+    "ambience": 17,
+    "ui": 9
+  },
+  "sampleRate": 48000,
+  "bitsPerSample": 24,
+  "loopCount": 27,
+  "maxTruePeak_dBTP": -1.55,
+  "maxOneShotLeadingTimeAboveMinus65dB_ms": 0.479,
+  "maxLoopSeamJump": 0,
+  "maxObservedShortClipLoudnessDeficitLU": 2.21,
+  "method": "Decoded master sample data. 4x true peak, BS.1770 K-weighted gated energy; active clip estimate for sounds shorter than 400 ms. Check repeated PCM boundaries and first differences."
+}
