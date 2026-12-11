@@ -1,6 +1,6 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart } from './airkit.js?v=3dae3b49';
-import { Terrain, SEGS } from './terrain.js?v=3dae3b49';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2 } from './airkit.js?v=c1560f7c';
+import { Terrain, SEGS } from './terrain.js?v=c1560f7c';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);
@@ -43,3 +43,24 @@ let kit = null;
 const useKit = $('kit');
 useKit.onchange = () => { setKit(useKit.checked ? kit : null); run(seed); };
 loadKit().then((k) => { kit = k; useKit.disabled = false; useKit.checked = true; setKit(k); run(seed); }, (e) => { console.warn('手绘部件加载失败，使用程序占位', e); run(seed); });
+
+// KIT/02：直接展示手绘图（旗舰姿态、战舰、护盾带 / 激光拼接、弹药、爆炸序列动画、烟、碎片、云）
+loadKit2().then((K) => {
+  const box = $('k2'), anim = [];
+  const card = (label, w, h, draw, dark) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c); const d = document.createElement('div'); d.className = 'cell' + (dark ? ' dark' : ''); d.appendChild(c); const s = document.createElement('small'); s.textContent = label; d.appendChild(s); box.appendChild(d); return c; };
+  const img = (id) => K.img[id], P = (id) => K.parts[id];
+  const fit = (id, mw, mh, marks) => { const [w, h] = P(id).size, k = Math.min(mw / w, mh / h, 1); card(id + ' ' + P(id).name, Math.round(w * k), Math.round(h * k), (x) => { if (P(id).blend === 'add') x.globalCompositeOperation = 'lighter'; x.drawImage(img(id), 0, 0, w * k, h * k); x.globalCompositeOperation = 'source-over'; if (marks) for (const key of marks) for (const pt of [].concat(P(id).anchors[key] && typeof P(id).anchors[key][0] === 'number' ? [P(id).anchors[key]] : P(id).anchors[key] || [])) { x.fillStyle = '#ff3040'; x.beginPath(); x.arc(pt[0] * k, pt[1] * k, 3, 0, 7); x.fill(); } }, P(id).blend === 'add'); };
+  for (const id of ['P1', 'P1-L', 'P1-R', 'P1-D']) fit(id, 220, 200, ['guns', 'pylons', 'exhaust']);
+  fit('P2', 110, 110, ['guns', 'exhaust']);
+  for (const id of ['E5', 'E5-D']) fit(id, 140, 260, ['turrets', 'engines']);
+  card('B1 护盾带 ×3 拼接', 600, 76, (x) => { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) x.drawImage(img('B1'), i * 200, 6, 200, 25); x.drawImage(img('B2'), -10, 0, 40, 40); x.drawImage(img('B2'), 570, 0, 40, 40); }, true);
+  card('W4 激光 ×2 拼接', 64, 256, (x) => { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 2; i++) x.drawImage(img('W4'), 0, i * 128, 32, 128); x.drawImage(img('W4-S'), 0, 200, 64, 64); }, true);
+  card('弹药 W1 W2 W3 W6 ×4 X5 ×2', 360, 120, (x) => { const L = [['W1', 10, 0.6], ['W2', 40, 0.8], ['W3', 100, 0.6], ['W6', 150, 1], ['W6-D', 200, 1], ['W6-L', 250, 0.7], ['W6-LD', 310, 0.7]]; for (const [id, px, k] of L) { const [w, h] = P(id).size; x.globalCompositeOperation = P(id).blend === 'add' ? 'lighter' : 'source-over'; x.drawImage(img(id), px, 60 - h * k / 2, w * k, h * k); } }, true);
+  for (const id of ['W5', 'W7']) fit(id, 200, 200);
+  for (const [id, fps, sz] of [['X1', 15, 160], ['X2', 12, 220]]) { const c = card(id + ' 序列 ' + K.frames[id].length + ' 帧 @' + fps + 'fps', sz, sz, () => {}); anim.push({ c, F: K.frames[id], fps }); }
+  for (const id of ['X4', 'X4-2', 'X4-3']) fit(id, 110, 110);
+  card('X3 碎片 ×8', 320, 40, (x) => K.frames.X3.forEach((f, i) => x.drawImage(f, i * 40, 0, 40, 40)));
+  for (const id of ['G4', 'G4-2', 'G4-3']) fit(id, 240, 135);
+  const t0 = performance.now();
+  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor((now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
+}, (e) => { $('k2').textContent = 'KIT/02 加载失败：' + e.message; });

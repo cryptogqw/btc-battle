@@ -288,6 +288,23 @@ export async function loadKit(base = 'assets/air/') {
 }
 export function setKit(k) { KIT = k; } // 图鉴页切换「手绘 / 程序占位」
 
+// KIT/02（assets/air/k2/）：旗舰、僚机、卖墙战舰、护盾带、弹药、爆炸序列帧、云。单独一张清单，编号不和 KIT/01 混（两边都有 W 开头）
+// 序列帧（X1 / X2 / X3）在这里切成单帧画布：整条图有 6144px 宽，超过部分手机 GPU 的贴图上限
+let KIT2 = null;
+export const getKit2 = () => KIT2;
+export async function loadKit2(base = 'assets/air/k2/') {
+  if (KIT2) return KIT2;
+  const meta = await (await fetch(base + 'kit.json', { cache: 'no-cache' })).json(), img = {}, frames = {};
+  await Promise.all(Object.entries(meta.parts).map(([id, p]) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { img[id] = im; ok(); }; im.onerror = bad; im.src = base + p.file; })));
+  for (const [id, p] of Object.entries(meta.parts)) if (p.frames) {
+    const [fw, fh] = p.frames.size, out = [];
+    for (let i = 0; i < p.frames.count; i++) { const c = document.createElement('canvas'); c.width = fw; c.height = fh; c.getContext('2d').drawImage(img[id], i * fw, 0, fw, fh, 0, 0, fw, fh); out.push(c); }
+    frames[id] = out;
+  }
+  KIT2 = { parts: meta.parts, img, frames, variants: meta.variants || {} };
+  return KIT2;
+}
+
 // 换色：部件上的红色涂装 → 8 套涂装色之一（金属、青白座舱、琥珀核心保留本色）
 export const KPAL = [
   { id: 'k0', name: '原色红' }, { id: 'k1', name: '橙', h: 26, s: 0.95 }, { id: 'k2', name: '琥珀', h: 44, s: 0.95 }, { id: 'k3', name: '品红', h: 322, s: 0.8 },
