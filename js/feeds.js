@@ -1,6 +1,6 @@
 // 行情数据层：Binance / OKX / Coinbase 公共 WebSocket（无需 API Key），自动故障切换
 // 输出统一事件：trade / ticker / book / status
-import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=65c09b85';
+import { fetchJson, binFetch, binCanSpend, binBlockedFor } from './net.js?v=27c68cde';
 
 
 export const SOURCES = {

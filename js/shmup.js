@@ -1,13 +1,13 @@
 // 空战版（竖版街机飞行射击；?mode=air 或战场左下角按钮切换）：多军 = 画面下方的巨型战机，空军 = 从上方不断涌来的大小敌机。
-// 纵轴就是价格：战机的高度 = 现价在近 15 分钟高低区间里的位置（涨 → 往上压，跌 → 往下退）；卖墙 / 买墙按挂单价格画在同一根价格轴上，
+// 纵轴就是价格：战机的高度 = 现价在近 5 分钟高低区间里的位置（涨 → 往上压，跌 → 往下退）；卖墙 / 买墙按挂单价格画在同一根价格轴上，
 // 价格涨到卖墙 → 战机顶到空中战舰跟前，墙被吃掉 → 战舰爆炸。
 // 主动买单 → 战机火力（小单机炮、中单导弹、大单激光、巨鲸全屏炸弹）；主动卖单 → 敌机（小单战斗机、中单炮艇、大单轰炸机、巨鲸空中要塞）和敌方弹幕。
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 现阶段飞机、海面、岛屿、云都是程序绘制的占位图，手绘素材到位后替换 ART 里对应的函数即可。
-import { t as tr } from './i18n.js?v=65c09b85';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=65c09b85';
-import { skyState } from './daynight.js?v=65c09b85';
-const PIXI_URL = './vendor/pixi.js?v=65c09b85';
+import { t as tr } from './i18n.js?v=27c68cde';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=27c68cde';
+import { skyState } from './daynight.js?v=27c68cde';
+const PIXI_URL = './vendor/pixi.js?v=27c68cde';
 
 // ---------- 小工具 ----------
 function rng32(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -206,8 +206,8 @@ const KIND = {
   heavy: { hp: 64, w: 150, r: 60, boom: 2.2 },
   boss: { hp: 420, w: 330, r: 120, boom: 4 },
 };
-const WIN = 15 * 60000;
-const SHIP_W = 105, SHIP_HH = SHIP_W * 460 / 240 / 2; // 卖墙战舰的绘制宽度、半高（单位 u，乘以档位缩放） // 价格轴：近 15 分钟高低区间
+const WIN = 5 * 60000; // 价格轴：近 5 分钟高低区间（15 分钟太长，平静时一分钟只动十几像素，看不出前进后退）
+const SHIP_W = 105, SHIP_HH = SHIP_W * 460 / 240 / 2; // 卖墙战舰的绘制宽度、半高（单位 u，乘以档位缩放）
 
 export class ShmupBattle {
   constructor(canvas) {
@@ -270,7 +270,7 @@ export class ShmupBattle {
     this.R.resize(this.W, this.H, this.res);
     for (const s of [this.ovDark, this.ovRed, this.ovGold, this.ovFog, this.ovFlash]) { s.width = this.W; s.height = this.H; }
     this.ovDark.tint = 0x0a1020; this.ovRed.tint = 0x6a0c04; this.ovGold.tint = 0xffc870; this.ovFog.tint = 0xd8e0ea; this.ovFlash.tint = 0xffffff;
-    this.yTop = this.H * 0.4; this.yBot = this.H * 0.86;
+    this.yTop = this.H * 0.34; this.yBot = this.H * 0.86;
     if (!this.player) this.player = { x: this.W / 2, y: this.yBot + 60 * this.u, vx: 0, bank: 0, hit: 0 };
     else if (oW && oH) { const sx = this.W / oW, sy = this.H / oH; for (const o of [this.player, ...this.E, ...this.wing]) { o.x *= sx; o.y *= sy; } }
   }
@@ -299,7 +299,7 @@ export class ShmupBattle {
     for (const h of q.hist) { if (h.p > hi) hi = h.p; if (h.p < lo) lo = h.p; }
     if (bars && bars.length) for (let i = bars.length - 1; i >= 0 && bars[i].t >= now - WIN; i--) { if (bars[i].h > hi) hi = bars[i].h; if (bars[i].l < lo) lo = bars[i].l; }
     if (hi / px > 1.2 || lo / px < 0.8) { hi = px; lo = px; } // 切币时分钟线还是旧币的
-    const half = Math.max((hi - lo) / 2, px * 0.0008 * k) * 1.08;
+    const half = Math.max((hi - lo) / 2, px * 0.0004 * k) * 1.08; // 区间最窄 ±0.04%×k（BTC 约 ±$18），太平静时不至于被一两跳甩到顶
     q.hi = hi; q.lo = lo; q.mid = (hi + lo) / 2; q.half = half;
   }
   _yOf(p) { const q = this.pq; if (!q.half) return (this.yTop + this.yBot) / 2; return lerp(this.yBot, this.yTop, ((p - q.mid) / q.half + 1) / 2); }
@@ -419,7 +419,7 @@ export class ShmupBattle {
     if ((this.cloudCd = (this.cloudCd ?? 1) - dt) <= 0) { this.cloudCd = rand(2.5, 6) / (0.5 + this.wxv.storm + this.wxv.fog); const hi = Math.random() < 0.3; this.clouds.push({ x: rand(-0.1, 1.1) * W, y: -120 * u, sc: rand(0.8, 1.8) * u * 1.4, i: (Math.random() * 3) | 0, hi, v: hi ? 1.9 : 1.4 }); }
     for (const c of this.clouds) c.y += spd * c.v * dt; this.clouds = this.clouds.filter((c) => c.y < H + 200 * c.sc);
 
-    // 旗舰：高度 = 价格在近 15 分钟区间的位置；水平方向缓慢游走 + 闪避子弹 + 对准最近的大敌
+    // 旗舰：高度 = 价格在近 5 分钟区间的位置；水平方向缓慢游走 + 闪避子弹 + 对准最近的大敌
     const q = this.pq; let ty = q.px ? clamp(this._yOf(q.px), this.yTop, this.yBot) : this.yBot;
     if (this.cele && this.cele.side === 'red') ty = Math.min(this.yBot + 30 * u, ty + 60 * u);
     const Wr = Math.min(W * 0.32, H * 0.55); let tx = W / 2 + Math.sin(this.t * 0.31) * Wr * 0.6 + Math.sin(this.t * 0.13 + 1) * Wr * 0.4;
@@ -427,7 +427,8 @@ export class ShmupBattle {
     if (big) tx = lerp(tx, big.x, 0.45);
     let dodge = 0; for (const b of this.EB) { const dy = p.y - b.y; if (dy > 0 && dy < 120 * u && Math.abs(b.x - p.x) < 80 * u) dodge += (p.x > b.x ? 1 : -1) * (1 - dy / (120 * u)); }
     tx = clamp(tx + clamp(dodge, -2, 2) * 50 * u, 110 * u, W - 110 * u);
-    const ovx = p.x; p.x += (tx - p.x) * Math.min(1, dt * 1.2); p.y += (ty - p.y) * Math.min(1, dt * 1.6);
+    const ovx = p.x, ovy = p.y; p.x += (tx - p.x) * Math.min(1, dt * 1.2); p.y += (ty - p.y) * Math.min(1, dt * 1.8);
+    p.adv = (p.adv || 0) + (clamp(-(p.y - ovy) / Math.max(dt, 1e-3) / (60 * u), -1, 1) - (p.adv || 0)) * Math.min(1, dt * 5); // 前进（上移）为正、后退为负
     p.vx = (p.x - ovx) / Math.max(dt, 1e-3); p.bank += (clamp(p.vx / (160 * u), -1, 1) - p.bank) * Math.min(1, dt * 4);
     p.hit = Math.max(0, p.hit - dt * 3); this.shieldA = Math.max(0, this.shieldA - dt * 2);
     // 僚机：多军总攻时加入
@@ -603,7 +604,7 @@ export class ShmupBattle {
     if (p) {
       const a = this.art.player, k = this._pk(), w = 200 * u; shadow(a.tex, p.x, p.y, w, 0, 1);
       for (const w2 of this.wing) shadow(this.art.wing.tex, w2.x, w2.y, 60 * u, 0, 0.8);
-      for (const n of a.nozzles) { const f = pl.playerFx.get(); f.anchor.set(0.5, 0.15); f.position.set(p.x + (n[0] - a.w / 2) * k * (1 - Math.abs(p.bank) * 0.2), p.y + (n[1] - a.h / 2) * k); f.scale.set(0.9 * u * (n[0] === a.w / 2 ? 0.6 : 1), (1.1 + 0.25 * Math.sin(this.t * 40 + n[0]) + 0.3 * Math.min(1, this.activity.blue)) * u); }
+      for (const n of a.nozzles) { const f = pl.playerFx.get(); f.anchor.set(0.5, 0.15); f.position.set(p.x + (n[0] - a.w / 2) * k * (1 - Math.abs(p.bank) * 0.2), p.y + (n[1] - a.h / 2) * k); f.scale.set(0.9 * u * (n[0] === a.w / 2 ? 0.6 : 1), (1.1 + 0.25 * Math.sin(this.t * 40 + n[0]) + 0.3 * Math.min(1, this.activity.blue)) * u * (1 + Math.max(0, p.adv) * 0.9 - Math.max(0, -p.adv) * 0.45)); } // 前进时加力燃烧、尾焰拉长；后退时收油门
       if (this.front > 0.72) { const g = pl.playerFx.get(tx.fire); g.position.set(p.x, p.y); g.scale.set(w / 40 * (1 + 0.05 * Math.sin(this.t * 4))); g.alpha = (this.front - 0.72) * 1.4; g.tint = 0xffd070; }
       const o = pl.player.get(a.tex); o.position.set(p.x, p.y); o.scale.set(k * (1 - Math.abs(p.bank) * 0.18), k); o.tint = p.hit > 0.6 && Math.floor(this.t * 30) % 2 ? 0xd0e8ff : planeT;
       for (const w2 of this.wing) { const f = pl.playerFx.get(); f.anchor.set(0.5, 0.15); f.position.set(w2.x, w2.y + 28 * u); f.scale.set(0.45 * u, 0.6 * u); const o2 = pl.player.get(this.art.wing.tex); o2.position.set(w2.x, w2.y); o2.scale.set(60 * u / this.art.wing.w); o2.tint = planeT; }
@@ -636,7 +637,7 @@ export class ShmupBattle {
     this._hud();
   }
   _night() { if (!this._skyT || this.t - this._skyT > 10) { this._skyT = this.t; this._nightV = 1 - skyState().D; } return this._nightV; }
-  // DOM 叠加：右侧价格轴（15 分钟高低、现价 = 旗舰高度）、墙的标签、Boss 来袭的 WARNING
+  // DOM 叠加：右侧价格轴（5 分钟高低、现价 = 旗舰高度）、墙的标签、Boss 来袭的 WARNING
   _hud() {
     if ((this._hudT = (this._hudT || 0) + 1) % 4) return;
     const q = this.pq, h = this.hudEl, { u } = this;
