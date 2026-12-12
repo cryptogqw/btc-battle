@@ -5,12 +5,13 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=17d459d7';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=17d459d7';
-import { skyState } from './daynight.js?v=17d459d7';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3 } from './airkit.js?v=17d459d7';
-import { Terrain } from './terrain.js?v=17d459d7';
-const PIXI_URL = './vendor/pixi.js?v=17d459d7';
+import { t as tr } from './i18n.js?v=19c78970';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=19c78970';
+import { skyState } from './daynight.js?v=19c78970';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3 } from './airkit.js?v=19c78970';
+import { loadGround4, Ground4 } from './ground4.js?v=19c78970';
+import { Terrain } from './terrain.js?v=19c78970';
+const PIXI_URL = './vendor/pixi.js?v=19c78970';
 
 // ---------- 小工具 ----------
 const pick2 = (a) => a[(Math.random() * a.length) | 0];
@@ -161,7 +162,7 @@ export class ShmupBattle {
   _clear() {
     this.E = []; this.PB = []; this.EB = []; this.FX = []; this.SM = []; this.DB = []; this.AN = []; this.beams = []; this.rings = []; this.clouds = []; this.G = []; this.kills = []; this.delay = [];
     this.wing = []; this.spawnCd = 0; this.idleCd = 1; this.fireCd = 0; this.waveCd = 0; this.lightCd = 6; this.shieldA = 0; this.warnT = 0; this.cele = null;
-    this.EBM = []; this.PBM = []; this.sw = []; this.wrecks = [];
+    this.EBM = []; this.PBM = []; this.sw = []; this.wrecks = []; this.falls = []; this.gpt = []; this.gct = []; this.spent = []; this.wreckLog = this.wreckLog || [];
     this.player = null; this.scroll = 0; this.squad = null; this.chunks = new Map(); this.emit = [];
   }
   async _init() {
@@ -177,12 +178,13 @@ export class ShmupBattle {
     this.art = {}; for (const k of Object.keys(ART)) { const a = ART[k](); this.art[k] = { ...a, tex: T(a.c), w: a.c.width, h: a.c.height }; }
     // 手绘部件（assets/air）：最多等 4 秒，没到就先用程序占位，之后生成的飞机 / 地面自动换成手绘
     const k2 = loadKit2().catch((e) => { console.warn('空战版 KIT/02 加载失败，旗舰 / 特效继续用程序占位', e); return null; });
-    await Promise.race([Promise.all([loadKit().catch((e) => console.warn('空战版手绘部件加载失败，使用程序占位', e)), k2]), new Promise((ok) => setTimeout(ok, 4000))]);
+    const g4 = loadGround4().catch((e) => { console.warn('空战版 KIT/04 地表加载失败，继续用程序生成的地形', e); return null; });
+    await Promise.race([Promise.all([loadKit().catch((e) => console.warn('空战版手绘部件加载失败，使用程序占位', e)), k2, g4]), new Promise((ok) => setTimeout(ok, 4000))]);
     this.T = T; this.designs = new Map(); this.turTex = new Map(); this.worldSeed = hash32('cw' + Date.now()); this.siege = null;
     this.tx.cloud = [5, 9, 23].map((s) => T(texCloud(s)));
     // 图层（从下到上）
     const C = () => new P.Container(), st = this.stage = C(), world = this.world = C(); st.addChild(world);
-    const L = this.L = {}; for (const k of ['ground', 'gun', 'cloudLo', 'shadow', 'band', 'ships', 'enemy', 'tur', 'pbul', 'player', 'fx', 'smoke', 'ebul', 'cloudHi', 'wx']) { L[k] = C(); world.addChild(L[k]); }
+    const L = this.L = {}; for (const k of ['ground', 'gsite', 'gun', 'gfall', 'cloudLo', 'shadow', 'band', 'ships', 'enemy', 'tur', 'pbul', 'player', 'fx', 'smoke', 'ebul', 'cloudHi', 'wx']) { L[k] = C(); world.addChild(L[k]); }
     const pool = (layer, tex, blend) => new Pool(P, L[layer], tex, blend);
     this.pl = {
       ground: pool('ground'), gun: pool('gun'), gunFx: pool('gun', this.tx.fire, 'add'), cloudLo: pool('cloudLo'), shadow: pool('shadow'), band: pool('band', this.tx.band, 'add'), bandFx: pool('band', this.tx.blue, 'add'),
@@ -190,6 +192,7 @@ export class ShmupBattle {
       pbul: pool('pbul', this.tx.vul, 'add'), beam: pool('pbul', this.tx.beam, 'add'), mis: pool('pbul', this.tx.mis), player: pool('player'), playerFx: pool('player', this.tx.flame, 'add'),
       fx: pool('fx', this.tx.fire, 'add'), smoke: pool('smoke', this.tx.smoke), ebul: pool('ebul', this.tx.eb, 'add'), cloudHi: pool('cloudHi'), rain: pool('wx', this.tx.line, 'add'),
       bandTS: pool('band', null, 'add'), bandGen: pool('band'), shipTur: pool('ships'), beamTS: pool('pbul', null, 'add'), deb: pool('fx'), boom: pool('fx'),
+      g4: pool('gsite'), g4air: pool('gfall'),
       k3w: pool('enemy'), k3eb: pool('ebul'), k3beam: pool('ebul', null, 'add'), k3pb: pool('pbul'), sw: pool('player'), swFx: pool('player', null, 'add'),
     };
     // 弹药贴图和显示缩放（乘 u）：先用程序画的，KIT/02 到了再换
@@ -209,6 +212,7 @@ export class ShmupBattle {
     this.gl = true; this.ready = true;
     this.resize();
     k2.then((K) => K && this._useKit2(K)); // 4 秒内没到也没关系，到了再换
+    g4.then((K) => K && this._useG4(K)); // 地表：到了就换掉程序地形（首屏通常已经到了）
     loadKit3().then((K) => this._useKit3(K)).catch((e) => { this.k3fail = true; console.warn('空战版 KIT/03 加载失败，Boss 用部件拼装、卖墙用程序占位战舰', e); }); // 不阻塞首屏
   }
   // KIT/02：旗舰（4 个姿态）、僚机、卖墙战舰（完好 / 受损）、护盾带、弹药、爆炸序列帧、烟、碎片、云
@@ -305,7 +309,7 @@ export class ShmupBattle {
     V.st = e.type; V.t0 = this.t;
     if (this.snd) { if (e.type === 'eaten') { this._s(V.side === 'red' ? 'W04' : 'W07', V.x, { force: true }); this.snd.stinger(V.side === 'red' ? 'shipSunk' : 'shieldBroken'); } else this._s(V.side === 'red' ? 'W05' : 'W08', V.x); }
     if (e.type === 'eaten') {
-      if (V.side === 'red' && V.k3) this._k3wallSink(V);
+      if (V.side === 'red' && V.k3) { this._k3wallSink(V); this._g4wreck(V.k3, V.x, V.y, V.w * 0.53, 1.6); for (const sgn of [-1, 1]) this.delay.push({ t: 0.75, fn: () => this._g4fall({ art: this.G4K && this.G4K.data.families[V.k3].fragment, x: V.x + sgn * V.w * 0.14, y: V.y, vx: sgn * 50 * this.W / 480, w: this.W * 0.065 }) }); }
       else if (V.side === 'red') { for (let i = 0; i < 9; i++) this.delay.push({ t: i * 0.13, fn: () => this._explode(V.x + rand(-0.4, 0.4) * SHIP_W * this.u * V.sc, V.y + rand(-0.9, 0.9) * SHIP_HH * this.u * V.sc, rand(1, 2.2)) }); this.delay.push({ t: 1.2, fn: () => { this._explode(V.x, V.y, 4.5); this.shake = Math.max(this.shake, 12); this.onBoom && this.onBoom('red', 5); } }); }
       else { this.flash = 0.35; this.flashCol = 0x80c8ff; for (let i = 0; i < 40; i++) this._part(rand(0, this.W), V.y + rand(-8, 8), rand(-80, 80), rand(-160, 60), rand(0.6, 1.2), rand(6, 14), this.tx.blue); this.onBoom && this.onBoom('blue', 3); }
     }
@@ -377,12 +381,18 @@ export class ShmupBattle {
 
   // ---------- 无限地形 ----------
   _newTerrain() {
-    for (const c of this.chunks.values()) c.tex.destroy(true);
-    this.chunks.clear(); this.G = []; this.emit = [];
+    for (const c of this.chunks.values()) if (c.tex) c.tex.destroy(true);
+    this.chunks.clear(); this.G = []; this.emit = []; this.falls = []; this.gpt = []; this.gct = []; this.spent = [];
+    if (this.g4t) { this.ter = new Ground4(this.G4K, this.W, this.u, this.worldSeed); return; } // KIT/04 像素画地表
     this.ter = new Terrain(this.worldSeed, this.W, this.u, Math.min(this.res, 1.5)); this.ter.setMood(this.siege);
   }
   _chunks(sync) { // 需要的块：屏幕覆盖的 + 上方预备一块；每帧最多新生成一块（约 4ms）
     const CH = this.ter.CH, i0 = Math.floor(this.scroll / CH), i1 = Math.floor((this.scroll + this.H) / CH) + 1;
+    if (this.ter.g4) { // KIT/04：一段 = 一张地图（贴图常驻），这里只放这一段的地面敌人和烟囱
+      for (let i = i0; i <= i1; i++) if (!this.chunks.has(i)) { const c = this.ter.spawns(i); this.chunks.set(i, { g4: true }); for (const s of c.spawns) { const G = GROUND[s.kind]; this.G.push({ x: s.x, d: s.d, kind: s.kind, hp: G.hp, a: Math.PI / 2 + rand(-1, 1), cd: rand(1, 4), fl: 0, burn: 0 }); } for (const e of c.emit) this.emit.push(e); }
+      for (const i of [...this.chunks.keys()]) if ((i + 1) * CH < this.scroll - 20) this.chunks.delete(i);
+      this.G = this.G.filter((g) => g.d > this.scroll - 60 * this.u); this.emit = this.emit.filter((e) => e.d > this.scroll - 60 * this.u); return;
+    }
     for (let i = i0; i <= i1; i++) if (!this.chunks.has(i)) {
       const c = this.ter.chunk(i); c.tex = this.T(c.canvas); c.canvas = null; this.chunks.set(i, c);
       for (const s of c.spawns) { const G = GROUND[s.kind]; this.G.push({ x: s.x, d: s.d, kind: s.kind, hp: G.hp, a: Math.PI / 2 + rand(-1, 1), cd: rand(1, 4), fl: 0, burn: 0 }); }
@@ -415,6 +425,72 @@ export class ShmupBattle {
     this.onWhale && this.onWhale('blue', usd); this._s('P10-drop', p.x); this._s('P10-core', p.x, { delay: 0.35 }); this._s('P10-wave', p.x, { delay: 0.95 });
   }
   _pk() { return 200 * this.u / this.art.player.w; } // 旗舰贴图 → 屏幕缩放
+
+  // ---------- KIT/04 地表：像素画地图、₿ 雕像、旧战场舰骸、坠落残片、实际击毁的母舰残骸 ----------
+  _useG4(K) {
+    if (this.g4t || !this.T) return; const T = this.T, near = (t) => { t.source.scaleMode = 'nearest'; return t; }; // 像素画：放大时保持锐利
+    this.g4t = {}; for (const [k, s] of Object.entries(K.data.sprites)) if (!s.frames) this.g4t[k] = near(T(K.img[k]));
+    this.g4f = {}; for (const [k, fr] of Object.entries(K.frames)) this.g4f[k] = fr.map((c) => near(T(c)));
+    this.G4K = K;
+    try { const s = JSON.parse(localStorage.getItem('cw-air-wrecks') || '[]'); if (Array.isArray(s)) this.wreckLog = s.filter((v) => v && K.data.families[v.family] && [v.x, v.s, v.w, v.rot].every(Number.isFinite)).slice(-64); } catch (e) { /* 本机存储不可用就只记本次 */ }
+    if (this.W) this._newTerrain();
+  }
+  _g4spr(pool, id, x, y, w, rot, alpha, tint, frame) { const tex = frame != null ? this.g4f[id][frame] : this.g4t[id]; if (!tex) return 0; const h = w * tex.height / tex.width, o = pool.get(tex); o.position.set(Math.round(x), Math.round(y)); o.width = w; o.height = h; o.rotation = rot || 0; o.alpha = alpha; o.tint = tint; return h; }
+  _g4fall(o = {}) { // 一块翻滚坠落的残片：落地扬尘、留下碎片；落海溅水花后沉没
+    if (!this.g4t || !this.ter || !this.ter.g4 || this.falls.length > 14) return; const kk = this.W / 480, r = Math.random, D = this.G4K.data;
+    const art = o.art || pick2(D.fallSprites), z = o.z ?? (86 + 74 * r()) * kk, x = o.x ?? this.W * (0.14 + 0.72 * r()), y = o.y ?? this.H * (0.09 + 0.39 * r());
+    this.falls.push({ art, x, d: this.scroll + this.H - (y + z * 0.56), z, z0: z, age: 0, dur: o.dur ?? 1.25 + 0.95 * r(), vx: o.vx ?? (r() - 0.5) * 67 * kk, vs: (8 + r() * 14) * kk, spin: (r() < 0.5 ? -1 : 1) * (1.9 + r() * 2.8), ang: r() * TAU, w: o.w ?? this.W * (0.082 + 0.035 * r()), smoke: 0 });
+  }
+  _g4kill(e) { // 击落 → 掉残片（舰载机掉自己舰型的颜色，其它飞机随机）
+    if (!this.G4K) return; const D = this.G4K.data, kk = this.W / 480;
+    if (e.kind === 'escort') { const f = D.families[e.k3.split('-')[0]]; this._g4fall({ art: f ? f.fragment : 'fall-tail', x: e.x, y: e.y, w: e.w * 0.86, z: 68 * kk }); return; }
+    if (e.kind === 'boss') { for (const s of [-1, 1]) this._g4fall({ art: e.k3 ? D.families[e.k3].fragment : null, x: e.x + s * e.w * 0.14, y: e.y, vx: s * 50 * kk, w: this.W * 0.065 }); if (e.k3) this._g4wreck(e.k3, e.x, e.y, e.w * 0.53, 0.95); return; }
+    const n = e.kind === 'small' ? (Math.random() < 0.6 ? 1 : 0) : e.kind === 'mid' ? 1 : 2;
+    for (let i = 0; i < n; i++) this._g4fall({ art: pick2(['fall-red', 'fall-tail', 'fall-rib']), x: e.x + rand(-0.2, 0.2) * e.w, y: e.y, w: Math.min(e.w * 0.6, this.W * 0.1), z: 68 * kk });
+  }
+  _g4wreck(family, x, y, w, delay) { // 母舰坠毁 → 原地留下重残骸（按航线坐标记在本机，绕一圈回来还在）
+    if (!this.ter || !this.ter.g4) return; const T = this.ter, d = this.scroll + this.H - y;
+    this.delay.push({ t: delay, fn: () => {
+      const rec = { family, x: clamp(x / this.W, 0, 1), s: ((d % T.cycle) + T.cycle) % T.cycle / T.cycle, w: clamp(w / this.W, 0.3, 0.63), rot: rand(-0.11, 0.11) };
+      this.wreckLog.push(rec); if (this.wreckLog.length > 64) this.wreckLog.shift();
+      try { localStorage.setItem('cw-air-wrecks', JSON.stringify(this.wreckLog)); } catch (e) { /* 忽略 */ }
+      this.gct.push({ x: rec.x * this.W, d, med: T.surface(rec.x * this.W, d), age: 0, life: 0.86, w: rec.w * this.W * 0.53 });
+    } });
+  }
+  _g4step(dt) {
+    if (!this.g4t || !this.ter || !this.ter.g4) return;
+    if ((this.g4amb = (this.g4amb ?? 2) - dt) <= 0) { this.g4amb = rand(2.5, 5.5); this._g4fall(); } // 背景里不时有残骸坠落
+    for (const f of this.falls) {
+      f.age += dt; f.x += f.vx * dt; f.d += f.vs * dt; f.ang += f.spin * dt; const k = clamp(f.age / f.dur, 0, 1); f.z = f.z0 * (1 - k * k);
+      if ((f.smoke -= dt) <= 0 && k < 1) { f.smoke = 0.075; this.gpt.push({ x: f.x, d: f.d + f.z * 0.56, age: 0, life: 0.53 + Math.random() * 0.27, w: f.w * 0.29, rot: rand(0, TAU) }); }
+      if (k >= 1) { const med = this.ter.surface(f.x, f.d); this.gct.push({ x: f.x, d: f.d, med, age: 0, life: med === 'sea' ? 0.89 : 0.75, w: f.w * 1.22 }); if (med === 'land') this.spent.push({ id: f.art, x: f.x, d: f.d, rot: f.ang, w: f.w * 0.49 }); this._s('E17', f.x, { vol: 0.3 }); }
+    }
+    this.falls = this.falls.filter((f) => f.age < f.dur);
+    for (const v of this.gpt) v.age += dt; for (const v of this.gct) v.age += dt;
+    this.gpt = this.gpt.filter((v) => v.age < v.life); this.gct = this.gct.filter((v) => v.age < v.life);
+    this.spent = this.spent.filter((v) => v.d > this.scroll - 45).slice(-40);
+  }
+  _g4site(s, y, seaT) { // 地图布景 / 实际残骸：落在海上半沉 + 泡沫，陆上加撞痕、投影和地面碎屑
+    const pl = this.pl.g4, T = this.ter, sea = T.surface(s.x, s.d) === 'sea'; let id = s.id;
+    if (s.kind === 'monument' && sea) id = 'relic-tide'; else if (s.kind === 'monument' && id === 'relic-tide') id = 'relic-dune';
+    const tex = this.g4t[id], h = s.width * tex.height / tex.width;
+    if (!sea) { if (s.kind === 'wreck') this._g4spr(pl, 'gouge', s.x - s.width * 0.05, y + h * 0.18, s.width * 1.13, s.rot - 0.1, 0.7, seaT); this._g4spr(pl, 'shadow', s.x + 2, y + h * 0.34, s.width * 0.84, 0, 0.46, 0xffffff); }
+    this._g4spr(pl, id, s.x, y, s.width, s.rot, sea ? (s.kind === 'wreck' ? 0.66 : 0.88) : 0.93, seaT);
+    if (sea) this._g4spr(pl, 'foam', s.x, y + h * 0.29, s.width * 0.88, 0, 0.36 + 0.1 * Math.sin(this.t * 2 + s.x), seaT);
+    else if (s.kind === 'wreck') this._g4spr(pl, T.sec(T.idx(s.d)).cover, s.x, y + h * 0.35, s.width * 0.71, 0, 0.85, seaT);
+  }
+  _g4draw(seaT, planeT) { // 地面层（地图 + 布景 + 残骸 + 坠落物投影）和低空层（坠落物、烟迹、水花 / 尘爆）
+    const T = this.ter, { W, H, pl } = this, S = T.span, kk = W / 480;
+    for (const [i] of this.chunks) { const o = pl.ground.get(this.g4t[T.sec(i).map]); o.anchor.set(0); o.position.set(0, Math.round(this._gy((i + 1) * S)) - 0.5); o.width = W; o.height = S + 1; o.tint = seaT; }
+    const vis = []; for (const [i] of this.chunks) for (const s of T.sites(i)) vis.push(s);
+    for (const r of this.wreckLog) { const d0 = r.s * T.cycle, d = d0 + T.cycle * Math.round((this.scroll + H / 2 - d0) / T.cycle); vis.push({ kind: 'wreck', id: 'wreck-' + r.family, x: r.x * W, d, width: r.w * W, rot: r.rot }); }
+    vis.map((s) => [s, this._gy(s.d)]).filter(([s, y]) => y > -s.width && y < H + s.width).sort((a, b) => a[1] - b[1]).forEach(([s, y]) => this._g4site(s, y, seaT));
+    for (const p of this.spent) this._g4spr(pl.g4, p.id, p.x, this._gy(p.d), p.w, p.rot, 0.68, seaT);
+    for (const f of this.falls) { const y = this._gy(f.d); this._g4spr(pl.g4, 'shadow', f.x + f.z * 0.18, y + f.z * 0.1, f.w * (0.45 + 0.22 * f.z / f.z0), 0, 0.22 + 0.23 * (1 - f.z / f.z0), 0xffffff); }
+    for (const p of this.gpt) { const k = p.age / p.life, y = this._gy(p.d) - k * 12 * kk; this._g4spr(pl.g4air, 'smoke', p.x, y, p.w * (0.64 + 1.7 * k), p.rot, 0.64 * (1 - k), planeT); if (k < 0.25) this._g4spr(pl.g4air, 'spark', p.x, this._gy(p.d), p.w * 0.68, 0, 1 - k * 4, 0xffffff); }
+    for (const f of this.falls) this._g4spr(pl.g4air, f.art, f.x, this._gy(f.d) - f.z * 0.56, f.w * (0.46 + 0.65 * f.z / f.z0), f.ang, 1, planeT);
+    for (const e of this.gct) { const t = e.age / e.life; this._g4spr(pl.g4air, e.med === 'sea' ? 'splash' : 'dust', e.x, this._gy(e.d), e.w * (0.63 + 0.52 * t), 0, Math.min(1, (1 - t) * 4), planeT, Math.min(3, Math.floor(t * 4))); }
+  }
 
   // ---------- KIT/03：卖方四艘母舰（Boss）+ 舰载机、买方「侧风」截击机 ----------
   // 武器行为、挂点、战损阈值都读 assets/air/k3/combat.json；长度、速度是素材包 480 宽逻辑画布的像素，乘 u 换成本画面。
@@ -722,7 +798,7 @@ export class ShmupBattle {
     this.rings = this.rings.filter((r) => r.t < (r.max || 1.4));
     // 击落
     for (const e of this.E) if (e.hp <= 0 && !e.gone) {
-      e.gone = true; const K = KIND[e.kind]; if (e.k3 && e.kind === 'boss') this._k3sink(e); else this._explode(e.x, e.y, K.boom);
+      e.gone = true; const K = KIND[e.kind]; if (e.k3 && e.kind === 'boss') this._k3sink(e); else this._explode(e.x, e.y, K.boom); this._g4kill(e); // 地表：残片坠落、母舰留残骸
       if (e.kind !== 'small' && e.kind !== 'escort' && !e.k3) { for (let i = 0; i < (e.kind === 'boss' ? 10 : 3); i++) this.delay.push({ t: 0.1 + i * 0.12, fn: () => this._explode(e.x + rand(-1, 1) * e.w * 0.4, e.y + rand(-1, 1) * e.w * 0.25, K.boom * 0.6) }); this.onBoom && this.onBoom('red', K.boom * 1.4); }
       else if (e.k3) this.onBoom && this.onBoom('red', K.boom * 1.4);
       else if (Math.random() < 0.35) this.onBoom && this.onBoom('red', 1);
@@ -752,6 +828,7 @@ export class ShmupBattle {
     if (this.wxv.storm > 0.45 && (this.lightCd -= dt) <= 0) { this.lightCd = rand(3, 9) / this.wxv.storm; this.flash = Math.max(this.flash, 0.45); this.flashCol = 0xdde8ff; this.onWeather && this.onWeather('thunder', rand(0.2, 1.2)); }
     this.flash = Math.max(0, this.flash - dt * 1.6); this.shake = Math.max(0, this.shake - dt * 18); this.warnT = Math.max(0, this.warnT - dt);
     this._updWalls(dt);
+    this._g4step(dt);
   }
   // 盘口城墙 → 卖墙 = 上方悬停的空中战舰；买墙 = 旗舰下方的能量护盾带。都画在同一根价格轴上（离现价越近越靠近旗舰）
   _updWalls(dt) {
@@ -808,7 +885,8 @@ export class ShmupBattle {
     for (const k in pl) pl[k].begin();
     const tone = this.wxv.tone || 0, seaT = mixNum(mixNum(0xffffff, tone >= 0 ? 0xd8fff0 : 0xe8d8e8, Math.abs(tone) * 0.6), 0x4a5a90, night * 0.75), planeT = mixNum(0xffffff, 0x9aa8d0, night * 0.6);
     // 地面（地形块）+ 地面炮台
-    if (this.ter) { const CH = this.ter.CH; for (const [i, c] of this.chunks) { const o = pl.ground.get(c.tex); o.anchor.set(0); o.position.set(0, this._gy((i + 1) * CH) - 0.5); o.width = W; o.height = CH + 1; o.tint = seaT; } }
+    if (this.ter && this.ter.g4) this._g4draw(seaT, planeT);
+    else if (this.ter) { const CH = this.ter.CH; for (const [i, c] of this.chunks) { const o = pl.ground.get(c.tex); o.anchor.set(0); o.position.set(0, this._gy((i + 1) * CH) - 0.5); o.width = W; o.height = CH + 1; o.tint = seaT; } }
     for (const g of this.G) {
       const y = this._gy(g.d); if (y < -30 || y > H + 30) continue; const G = GROUND[g.kind];
       if (g.hp <= 0) { const o = pl.gun.get(tx.smoke); o.position.set(g.x, y); o.scale.set(G.r * u * 2.6 / 64); o.tint = 0x000000; o.alpha = 0.55; continue; }

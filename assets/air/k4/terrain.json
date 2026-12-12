@@ -1,0 +1,599 @@
+{
+  "version": 1,
+  "mapSize": [
+    240,
+    720
+  ],
+  "mask": "white=water; black=land; top-left origin",
+  "sprites": {
+    "relic-dune": {
+      "file": "relics/dune.png",
+      "size": [
+        172,
+        117
+      ]
+    },
+    "relic-moss": {
+      "file": "relics/moss.png",
+      "size": [
+        155,
+        127
+      ]
+    },
+    "relic-tide": {
+      "file": "relics/tide.png",
+      "size": [
+        164,
+        106
+      ]
+    },
+    "relic-ice": {
+      "file": "relics/ice.png",
+      "size": [
+        172,
+        120
+      ]
+    },
+    "wreck-iron": {
+      "file": "hulks/iron.png",
+      "size": [
+        202,
+        77
+      ]
+    },
+    "wreck-ivory": {
+      "file": "hulks/ivory.png",
+      "size": [
+        202,
+        101
+      ]
+    },
+    "wreck-scythe": {
+      "file": "hulks/scythe.png",
+      "size": [
+        202,
+        106
+      ]
+    },
+    "wreck-whale": {
+      "file": "hulks/whale.png",
+      "size": [
+        202,
+        102
+      ]
+    },
+    "fall-red": {
+      "file": "falling/red.png",
+      "size": [
+        62,
+        52
+      ]
+    },
+    "fall-ivory": {
+      "file": "falling/ivory.png",
+      "size": [
+        62,
+        50
+      ]
+    },
+    "fall-violet": {
+      "file": "falling/violet.png",
+      "size": [
+        62,
+        54
+      ]
+    },
+    "fall-engine": {
+      "file": "falling/engine.png",
+      "size": [
+        62,
+        49
+      ]
+    },
+    "fall-tail": {
+      "file": "falling/tail.png",
+      "size": [
+        62,
+        59
+      ]
+    },
+    "fall-rib": {
+      "file": "falling/rib.png",
+      "size": [
+        62,
+        48
+      ]
+    },
+    "splash": {
+      "file": "fx/splash.png",
+      "size": [
+        288,
+        72
+      ],
+      "frames": 4,
+      "layout": "horizontal",
+      "frameSize": [
+        72,
+        72
+      ]
+    },
+    "dust": {
+      "file": "fx/dust.png",
+      "size": [
+        288,
+        72
+      ],
+      "frames": 4,
+      "layout": "horizontal",
+      "frameSize": [
+        72,
+        72
+      ]
+    },
+    "foam": {
+      "file": "fx/foam.png",
+      "size": [
+        98,
+        17
+      ]
+    },
+    "smoke": {
+      "file": "fx/smoke.png",
+      "size": [
+        32,
+        32
+      ]
+    },
+    "spark": {
+      "file": "fx/spark.png",
+      "size": [
+        17,
+        18
+      ]
+    },
+    "gouge": {
+      "file": "fx/gouge.png",
+      "size": [
+        144,
+        51
+      ]
+    },
+    "shadow": {
+      "file": "fx/shadow.png",
+      "size": [
+        48,
+        14
+      ]
+    },
+    "map-dunes": {
+      "file": "maps/dunes.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-dunes": {
+      "file": "masks/dunes.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-works": {
+      "file": "maps/works.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-works": {
+      "file": "masks/works.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-airfield": {
+      "file": "maps/airfield.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-airfield": {
+      "file": "masks/airfield.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-grass": {
+      "file": "maps/grass.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-grass": {
+      "file": "masks/grass.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-forest": {
+      "file": "maps/forest.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-forest": {
+      "file": "masks/forest.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-reef": {
+      "file": "maps/reef.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-reef": {
+      "file": "masks/reef.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-ocean": {
+      "file": "maps/ocean.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-ocean": {
+      "file": "masks/ocean.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-coast": {
+      "file": "maps/coast.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-coast": {
+      "file": "masks/coast.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-harbor": {
+      "file": "maps/harbor.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-harbor": {
+      "file": "masks/harbor.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-city": {
+      "file": "maps/city.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-city": {
+      "file": "masks/city.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "map-ice": {
+      "file": "maps/ice.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "mask-ice": {
+      "file": "masks/ice.png",
+      "size": [
+        240,
+        720
+      ]
+    },
+    "cover-sand": {
+      "file": "fx/cover-sand.png",
+      "size": [
+        100,
+        17
+      ]
+    },
+    "cover-green": {
+      "file": "fx/cover-green.png",
+      "size": [
+        100,
+        17
+      ]
+    },
+    "cover-rubber": {
+      "file": "fx/cover-rubber.png",
+      "size": [
+        100,
+        17
+      ]
+    },
+    "cover-snow": {
+      "file": "fx/cover-snow.png",
+      "size": [
+        100,
+        17
+      ]
+    }
+  },
+  "sectors": [
+    {
+      "id": "dunes",
+      "name": "红沙荒漠",
+      "map": "map-dunes",
+      "mask": "mask-dunes",
+      "cover": "cover-sand",
+      "monument": {
+        "sprite": "relic-dune",
+        "x": 0.34,
+        "local": 0.227,
+        "width": 0.39
+      },
+      "wreck": {
+        "family": "iron",
+        "x": 0.62,
+        "local": 0.702,
+        "width": 0.48,
+        "rotation": -0.055
+      }
+    },
+    {
+      "id": "works",
+      "name": "炼油工业区",
+      "map": "map-works",
+      "mask": "mask-works",
+      "cover": "cover-rubber",
+      "monument": {
+        "sprite": "relic-moss",
+        "x": 0.64,
+        "local": 0.243,
+        "width": 0.40800000000000003
+      },
+      "wreck": {
+        "family": "ivory",
+        "x": 0.36,
+        "local": 0.726,
+        "width": 0.495,
+        "rotation": 0.055
+      }
+    },
+    {
+      "id": "airfield",
+      "name": "废弃机场",
+      "map": "map-airfield",
+      "mask": "mask-airfield",
+      "cover": "cover-rubber",
+      "monument": {
+        "sprite": "relic-dune",
+        "x": 0.33,
+        "local": 0.259,
+        "width": 0.426
+      },
+      "wreck": {
+        "family": "scythe",
+        "x": 0.63,
+        "local": 0.75,
+        "width": 0.51,
+        "rotation": -0.055
+      }
+    },
+    {
+      "id": "grass",
+      "name": "风蚀草原",
+      "map": "map-grass",
+      "mask": "mask-grass",
+      "cover": "cover-green",
+      "monument": {
+        "sprite": "relic-moss",
+        "x": 0.68,
+        "local": 0.227,
+        "width": 0.39
+      },
+      "wreck": {
+        "family": "whale",
+        "x": 0.34,
+        "local": 0.702,
+        "width": 0.48,
+        "rotation": 0.055
+      }
+    },
+    {
+      "id": "forest",
+      "name": "翡翠密林",
+      "map": "map-forest",
+      "mask": "mask-forest",
+      "cover": "cover-green",
+      "monument": {
+        "sprite": "relic-moss",
+        "x": 0.29,
+        "local": 0.243,
+        "width": 0.40800000000000003
+      },
+      "wreck": {
+        "family": "iron",
+        "x": 0.67,
+        "local": 0.726,
+        "width": 0.495,
+        "rotation": -0.055
+      }
+    },
+    {
+      "id": "reef",
+      "name": "珊瑚群岛",
+      "map": "map-reef",
+      "mask": "mask-reef",
+      "cover": "cover-sand",
+      "monument": {
+        "sprite": "relic-tide",
+        "x": 0.67,
+        "local": 0.259,
+        "width": 0.426
+      },
+      "wreck": {
+        "family": "scythe",
+        "x": 0.25,
+        "local": 0.75,
+        "width": 0.51,
+        "rotation": 0.055
+      }
+    },
+    {
+      "id": "ocean",
+      "name": "深蓝外海",
+      "map": "map-ocean",
+      "mask": "mask-ocean",
+      "cover": "cover-sand",
+      "monument": {
+        "sprite": "relic-tide",
+        "x": 0.67,
+        "local": 0.227,
+        "width": 0.39
+      },
+      "wreck": {
+        "family": "whale",
+        "x": 0.31,
+        "local": 0.702,
+        "width": 0.48,
+        "rotation": -0.055
+      }
+    },
+    {
+      "id": "coast",
+      "name": "白浪海岸",
+      "map": "map-coast",
+      "mask": "mask-coast",
+      "cover": "cover-sand",
+      "monument": {
+        "sprite": "relic-dune",
+        "x": 0.71,
+        "local": 0.243,
+        "width": 0.40800000000000003
+      },
+      "wreck": {
+        "family": "iron",
+        "x": 0.72,
+        "local": 0.726,
+        "width": 0.495,
+        "rotation": 0.055
+      }
+    },
+    {
+      "id": "harbor",
+      "name": "旧货运港",
+      "map": "map-harbor",
+      "mask": "mask-harbor",
+      "cover": "cover-rubber",
+      "monument": {
+        "sprite": "relic-tide",
+        "x": 0.3,
+        "local": 0.259,
+        "width": 0.426
+      },
+      "wreck": {
+        "family": "whale",
+        "x": 0.71,
+        "local": 0.75,
+        "width": 0.51,
+        "rotation": -0.055
+      }
+    },
+    {
+      "id": "city",
+      "name": "暮色城区",
+      "map": "map-city",
+      "mask": "mask-city",
+      "cover": "cover-rubber",
+      "monument": {
+        "sprite": "relic-dune",
+        "x": 0.32,
+        "local": 0.227,
+        "width": 0.39
+      },
+      "wreck": {
+        "family": "ivory",
+        "x": 0.64,
+        "local": 0.702,
+        "width": 0.48,
+        "rotation": 0.055
+      }
+    },
+    {
+      "id": "ice",
+      "name": "极地冰原",
+      "map": "map-ice",
+      "mask": "mask-ice",
+      "cover": "cover-snow",
+      "monument": {
+        "sprite": "relic-ice",
+        "x": 0.66,
+        "local": 0.243,
+        "width": 0.40800000000000003
+      },
+      "wreck": {
+        "family": "scythe",
+        "x": 0.36,
+        "local": 0.726,
+        "width": 0.495,
+        "rotation": -0.055
+      }
+    }
+  ],
+  "families": {
+    "iron": {
+      "name": "铁幕",
+      "fragment": "fall-red"
+    },
+    "ivory": {
+      "name": "白垒",
+      "fragment": "fall-ivory"
+    },
+    "scythe": {
+      "name": "夜镰",
+      "fragment": "fall-violet"
+    },
+    "whale": {
+      "name": "潮鲸",
+      "fragment": "fall-engine"
+    }
+  },
+  "fallSprites": [
+    "fall-red",
+    "fall-ivory",
+    "fall-violet",
+    "fall-engine",
+    "fall-tail",
+    "fall-rib"
+  ]
+}

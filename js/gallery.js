@@ -1,6 +1,7 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=17d459d7';
-import { Terrain, SEGS } from './terrain.js?v=17d459d7';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=19c78970';
+import { loadGround4 } from './ground4.js?v=19c78970';
+import { Terrain, SEGS } from './terrain.js?v=19c78970';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);
@@ -61,7 +62,7 @@ loadKit2().then((K) => {
   card('X3 碎片 ×8', 320, 40, (x) => K.frames.X3.forEach((f, i) => x.drawImage(f, i * 40, 0, 40, 40)));
   for (const id of ['G4', 'G4-2', 'G4-3']) fit(id, 240, 135);
   const t0 = performance.now();
-  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor((now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
+  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor(Math.max(0, now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
 }, (e) => { $('k2').textContent = 'KIT/02 加载失败：' + e.message; });
 
 // KIT/03：母舰四档战损（标出炮位 / 机库 / 伤损区）、舰载机、侧风分层、弹体、光束、命中和爆炸序列
@@ -79,5 +80,19 @@ loadKit3().then(async (K) => {
   card('碎片 ×8', 320, 40, (x) => K.frames.debris.forEach((f, i) => x.drawImage(f, i * 40, 0, 40, 40)), true);
   card('smoke / muzzle / launch', 210, 70, (x) => { x.drawImage(K.img.smoke, 0, 0, 70, 70); x.globalCompositeOperation = 'lighter'; x.drawImage(K.img.muzzle, 70, 0, 70, 70); x.drawImage(K.img.launch, 140, 0, 70, 70); }, true);
   const t0 = performance.now();
-  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor((now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
+  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor(Math.max(0, now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
 }, (e) => { $('k3').textContent = 'KIT/03 加载失败：' + e.message; });
+
+loadGround4().then((K) => { // KIT/04 地表
+  const box = $('k4'), D = K.data, anim = [];
+  const card = (label, w, h, draw, dark) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; draw(x, c); const d = document.createElement('div'); d.className = 'cell' + (dark ? ' dark' : ''); d.append(c); const l = document.createElement('small'); l.textContent = label; d.append(l); box.append(d); return c; };
+  D.sectors.forEach((s, i) => card((i + 1) + ' · ' + s.name + '（' + s.id + '）', 120, 470, (x) => { x.drawImage(K.img[s.map], 0, 0, 120, 360); x.drawImage(K.img[s.mask], 0, 365, 120, 105); }));
+  const row = (label, ids, w, h) => card(label, ids.length * w, h, (x) => ids.forEach((id, i) => { const im = K.img[id], k = Math.min(w / im.naturalWidth, h / im.naturalHeight); x.drawImage(im, i * w + (w - im.naturalWidth * k) / 2, (h - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k); }));
+  row('₿ 雕像 ×4（沙丘 / 苔藓 / 海潮 / 冰封）', ['relic-dune', 'relic-moss', 'relic-tide', 'relic-ice'], 120, 90);
+  row('坠毁母舰残骸 ×4（铁幕 / 白象牙 / 夜镰 / 巨鲸）', ['wreck-iron', 'wreck-ivory', 'wreck-scythe', 'wreck-whale'], 150, 80);
+  row('翻滚坠落残片 ×6', D.fallSprites, 70, 56);
+  row('撞痕 / 投影 / 泡沫 / 地面碎屑 ×4', ['gouge', 'shadow', 'foam', 'cover-sand', 'cover-green', 'cover-rubber', 'cover-snow'], 90, 50);
+  for (const id of ['splash', 'dust']) anim.push({ c: card(id === 'splash' ? '落海水花 4 帧' : '触地尘爆 4 帧', 110, 110, () => {}, true), F: K.frames[id] });
+  const t0 = performance.now();
+  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor(Math.max(0, now - t0) / 1000 * 6) % (A.F.length + 3); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 110, 110); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, 110, 110); } requestAnimationFrame(tick); })(t0);
+}, (e) => { $('k4').textContent = 'KIT/04 加载失败：' + e.message; });
