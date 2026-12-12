@@ -32,7 +32,7 @@
  },
  "parts": {
   "B1": {
-   "file": "B1.png",
+   "file": "B1.webp",
    "size": [
     1024,
     128
@@ -43,7 +43,7 @@
    "name": "买墙能量护盾带"
   },
   "B2": {
-   "file": "B2.png",
+   "file": "B2.webp",
    "size": [
     192,
     192
@@ -61,7 +61,7 @@
    "name": "护盾发生器"
   },
   "G4": {
-   "file": "G4.png",
+   "file": "G4.webp",
    "size": [
     800,
     450
@@ -76,7 +76,7 @@
    "name": "风剪卷云"
   },
   "G4-2": {
-   "file": "G4-2.png",
+   "file": "G4-2.webp",
    "size": [
     800,
     450
@@ -91,7 +91,7 @@
    "name": "团簇积云"
   },
   "G4-3": {
-   "file": "G4-3.png",
+   "file": "G4-3.webp",
    "size": [
     800,
     450
@@ -106,7 +106,7 @@
    "name": "断层薄云"
   },
   "P1": {
-   "file": "P1.png",
+   "file": "P1.webp",
    "size": [
     800,
     704
@@ -166,7 +166,7 @@
    "name": "旗舰"
   },
   "P1-D": {
-   "file": "P1-D.png",
+   "file": "P1-D.webp",
    "size": [
     800,
     704
@@ -226,7 +226,7 @@
    "name": "受损旗舰"
   },
   "P1-L": {
-   "file": "P1-L.png",
+   "file": "P1-L.webp",
    "size": [
     800,
     704
@@ -286,7 +286,7 @@
    "name": "旗舰左倾"
   },
   "P1-R": {
-   "file": "P1-R.png",
+   "file": "P1-R.webp",
    "size": [
     800,
     704
@@ -346,7 +346,7 @@
    "name": "旗舰右倾"
   },
   "P2": {
-   "file": "P2.png",
+   "file": "P2.webp",
    "size": [
     256,
     256
@@ -380,7 +380,7 @@
    "name": "僚机"
   },
   "W1": {
-   "file": "W1.png",
+   "file": "W1.webp",
    "size": [
     32,
     128
@@ -395,7 +395,7 @@
    "name": "机炮光弹"
   },
   "W2": {
-   "file": "W2.png",
+   "file": "W2.webp",
    "size": [
     64,
     64
@@ -410,7 +410,7 @@
    "name": "散射光弹"
   },
   "W3": {
-   "file": "W3.png",
+   "file": "W3.webp",
    "size": [
     48,
     160
@@ -428,7 +428,7 @@
    "name": "追踪导弹"
   },
   "W4": {
-   "file": "W4.png",
+   "file": "W4.webp",
    "size": [
     128,
     512
@@ -439,7 +439,7 @@
    "name": "激光光束"
   },
   "W4-S": {
-   "file": "W4-S.png",
+   "file": "W4-S.webp",
    "size": [
     256,
     256
@@ -454,7 +454,7 @@
    "name": "激光发射闪光"
   },
   "W5": {
-   "file": "W5.png",
+   "file": "W5.webp",
    "size": [
     512,
     512
@@ -469,7 +469,7 @@
    "name": "白金冲击环"
   },
   "W6": {
-   "file": "W6.png",
+   "file": "W6.webp",
    "size": [
     48,
     48
@@ -484,7 +484,7 @@
    "name": "粉紫圆弹"
   },
   "W6-D": {
-   "file": "W6-D.png",
+   "file": "W6-D.webp",
    "size": [
     48,
     48
@@ -499,7 +499,7 @@
    "name": "粉紫菱弹"
   },
   "W6-L": {
-   "file": "W6-L.png",
+   "file": "W6-L.webp",
    "size": [
     96,
     96
@@ -514,7 +514,7 @@
    "name": "橙红大圆弹"
   },
   "W6-LD": {
-   "file": "W6-LD.png",
+   "file": "W6-LD.webp",
    "size": [
     96,
     96
@@ -529,7 +529,7 @@
    "name": "橙红大菱弹"
   },
   "W7": {
-   "file": "W7.png",
+   "file": "W7.webp",
    "size": [
     512,
     400
@@ -544,7 +544,7 @@
    "name": "旗舰护盾泡泡"
   },
   "X1": {
-   "file": "X1.png",
+   "file": "X1.webp",
    "size": [
     2560,
     256
@@ -570,7 +570,7 @@
    "name": "爆炸序列"
   },
   "X2": {
-   "file": "X2.png",
+   "file": "X2.webp",
    "size": [
     6144,
     512
@@ -596,7 +596,7 @@
    "name": "大爆炸序列"
   },
   "X3": {
-   "file": "X3.png",
+   "file": "X3.webp",
    "size": [
     512,
     64
@@ -621,7 +621,7 @@
    "name": "灰色金属碎片"
   },
   "X4": {
-   "file": "X4.png",
+   "file": "X4.webp",
    "size": [
     256,
     256
@@ -636,7 +636,7 @@
    "name": "旋卷烟团"
   },
   "X4-2": {
-   "file": "X4-2.png",
+   "file": "X4-2.webp",
    "size": [
     256,
     256
@@ -651,7 +651,7 @@
    "name": "破碎烟团"
   },
   "X4-3": {
-   "file": "X4-3.png",
+   "file": "X4-3.webp",
    "size": [
     256,
     256
@@ -666,7 +666,7 @@
    "name": "消散烟团"
   },
   "X5": {
-   "file": "X5.png",
+   "file": "X5.webp",
    "size": [
     128,
     128
@@ -685,7 +685,7 @@
    "name": "单尖枪口火光"
   },
   "X5-2": {
-   "file": "X5-2.png",
+   "file": "X5-2.webp",
    "size": [
     128,
     128

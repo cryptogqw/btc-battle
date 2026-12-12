@@ -1,14 +1,14 @@
-import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=c5b9d1f4';
-import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=c5b9d1f4';
-import { GLBattle } from './battle-gl.js?v=c5b9d1f4';
-import { ShmupBattle } from './shmup.js?v=c5b9d1f4';
-import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=c5b9d1f4';
-import { AudioController } from './music.js?v=c5b9d1f4';
-import { AirAudio } from './airaudio.js?v=c5b9d1f4';
-import { skyState } from './daynight.js?v=c5b9d1f4';
-import { initChat } from './chat.js?v=c5b9d1f4';
-import { WallTracker } from './walls.js?v=c5b9d1f4';
-import { Chronicle, renderReport } from './chronicle.js?v=c5b9d1f4';
+import { FeedManager, SOURCES, fetchMiniTickers, fetchBinance1s, fetchBinance1m, fetchBinanceAggTrades } from './feeds.js?v=03fe9e77';
+import { PRESET, universe, loadUniverse, loadTickers, fetchQuoteVolume, thresholdsFor, search as searchCoins, topByVolume, recents, pushRecent, favorites, toggleFav, primarySource } from './markets.js?v=03fe9e77';
+import { GLBattle } from './battle-gl.js?v=03fe9e77';
+import { ShmupBattle } from './shmup.js?v=03fe9e77';
+import { t as T, setVariant, lang, setLang, onLang, applyI18n, fmtUsd, fmtShort, fmtNum } from './i18n.js?v=03fe9e77';
+import { AudioController } from './music.js?v=03fe9e77';
+import { AirAudio } from './airaudio.js?v=03fe9e77';
+import { skyState } from './daynight.js?v=03fe9e77';
+import { initChat } from './chat.js?v=03fe9e77';
+import { WallTracker } from './walls.js?v=03fe9e77';
+import { Chronicle, renderReport } from './chronicle.js?v=03fe9e77';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');

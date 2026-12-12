@@ -1,7 +1,7 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=c5b9d1f4';
-import { loadGround4 } from './ground4.js?v=c5b9d1f4';
-import { Terrain, SEGS } from './terrain.js?v=c5b9d1f4';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=03fe9e77';
+import { loadGround4 } from './ground4.js?v=03fe9e77';
+import { Terrain, SEGS } from './terrain.js?v=03fe9e77';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);

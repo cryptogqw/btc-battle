@@ -5,13 +5,13 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=c5b9d1f4';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=c5b9d1f4';
-import { skyState } from './daynight.js?v=c5b9d1f4';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3 } from './airkit.js?v=c5b9d1f4';
-import { loadGround4, Ground4 } from './ground4.js?v=c5b9d1f4';
-import { Terrain } from './terrain.js?v=c5b9d1f4';
-const PIXI_URL = './vendor/pixi.js?v=c5b9d1f4';
+import { t as tr } from './i18n.js?v=03fe9e77';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=03fe9e77';
+import { skyState } from './daynight.js?v=03fe9e77';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3 } from './airkit.js?v=03fe9e77';
+import { loadGround4, Ground4 } from './ground4.js?v=03fe9e77';
+import { Terrain } from './terrain.js?v=03fe9e77';
+const PIXI_URL = './vendor/pixi.js?v=03fe9e77';
 
 // ---------- 小工具 ----------
 const pick2 = (a) => a[(Math.random() * a.length) | 0];
@@ -166,6 +166,10 @@ export class ShmupBattle {
     this.player = null; this.scroll = 0; this.squad = null; this.chunks = new Map(); this.emit = [];
   }
   async _init() {
+    // 先开始下载飞机 / 地表图片，再去加载渲染引擎：两边同时下载，不再排队（手机上首屏能早几秒换上手绘飞机）
+    const k1 = loadKit().catch((e) => console.warn('空战版手绘部件加载失败，使用程序占位', e));
+    const k2 = loadKit2().catch((e) => { console.warn('空战版 KIT/02 加载失败，旗舰 / 特效继续用程序占位', e); return null; });
+    const g4 = loadGround4().catch((e) => { console.warn('空战版 KIT/04 地表加载失败，继续用程序生成的地形', e); return null; });
     const P = await import(PIXI_URL);
     const glc = document.createElement('canvas'); glc.className = 'battle-gl'; glc.setAttribute('aria-hidden', 'true');
     this.cv.after(glc); this.cv.style.display = 'none'; this.glc = glc;
@@ -177,9 +181,7 @@ export class ShmupBattle {
     const fx = texFx(); this.tx = {}; for (const [k, v] of Object.entries(fx)) this.tx[k] = T(v);
     this.art = {}; for (const k of Object.keys(ART)) { const a = ART[k](); this.art[k] = { ...a, tex: T(a.c), w: a.c.width, h: a.c.height }; }
     // 手绘部件（assets/air）：最多等 4 秒，没到就先用程序占位，之后生成的飞机 / 地面自动换成手绘
-    const k2 = loadKit2().catch((e) => { console.warn('空战版 KIT/02 加载失败，旗舰 / 特效继续用程序占位', e); return null; });
-    const g4 = loadGround4().catch((e) => { console.warn('空战版 KIT/04 地表加载失败，继续用程序生成的地形', e); return null; });
-    await Promise.race([Promise.all([loadKit().catch((e) => console.warn('空战版手绘部件加载失败，使用程序占位', e)), k2, g4]), new Promise((ok) => setTimeout(ok, 4000))]);
+    await Promise.race([Promise.all([k1, k2, g4]), new Promise((ok) => setTimeout(ok, 4000))]);
     this.T = T; this.designs = new Map(); this.turTex = new Map(); this.worldSeed = hash32('cw' + Date.now()); this.siege = null;
     this.tx.cloud = [5, 9, 23].map((s) => T(texCloud(s)));
     // 图层（从下到上）
