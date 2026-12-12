@@ -3,7 +3,7 @@
 // 海陆遮罩决定地面敌人放哪（海上舰炮、陆上高炮 / 导弹车 / 坦克）、残骸落水还是触地；每段有一处 ₿ 雕像和一处旧战场舰骸（地图布景），
 // 实际击毁的母舰（Boss、被吃掉的卖墙）在坠落处留下重残骸，按航线坐标记在本机（最多 64 处），绕一圈回来还能看到。
 // 世界坐标与 terrain.js 一致：d = 飞行距离（屏幕像素，往上递增），屏幕 y = H - (d - scroll)。
-import { hash32, makeRng } from './airkit.js?v=7fd7e564';
+import { hash32, makeRng } from './airkit.js?v=4f771dae';
 
 const TYPE = { dunes: 'desert', works: 'oil', airfield: 'airbase', grass: 'plain', forest: 'plain', reef: 'islands', ocean: 'sea', coast: 'coast', harbor: 'port', city: 'city', ice: 'snow' }; // → 配乐主题、Boss 选舰用的地貌类型
 const SMOKY = { works: 4, harbor: 2, city: 3 }; // 有烟囱冒烟的地貌（每段几处）

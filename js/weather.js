@@ -4,7 +4,7 @@
 //   薄雾 ← 成交清淡；整体色调 ← 24 小时涨跌（涨偏暖金、跌偏暗红）。
 // 目标值由 app.js 按行情算好传进来（battle.setWeather），这里负责平滑过渡和绘制。
 // 预览：?wx=storm | rain | erupt | blood | glory | fog | up | down，可用逗号组合，如 ?wx=storm,down
-import { clamp, lerp, rand } from './battle.js?v=7fd7e564';
+import { clamp, lerp, rand } from './battle.js?v=4f771dae';
 
 const mix = (a, b, k) => {
   const r = lerp(a >> 16, b >> 16, k), g = lerp((a >> 8) & 255, (b >> 8) & 255, k), bl = lerp(a & 255, b & 255, k);

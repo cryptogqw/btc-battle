@@ -5,13 +5,13 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=7fd7e564';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=7fd7e564';
-import { skyState } from './daynight.js?v=7fd7e564';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=7fd7e564';
-import { loadGround4, Ground4 } from './ground4.js?v=7fd7e564';
-import { Terrain } from './terrain.js?v=7fd7e564';
-const PIXI_URL = './vendor/pixi.js?v=7fd7e564';
+import { t as tr } from './i18n.js?v=4f771dae';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=4f771dae';
+import { skyState } from './daynight.js?v=4f771dae';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=4f771dae';
+import { loadGround4, Ground4 } from './ground4.js?v=4f771dae';
+import { Terrain } from './terrain.js?v=4f771dae';
+const PIXI_URL = './vendor/pixi.js?v=4f771dae';
 
 // ---------- 小工具 ----------
 const pick2 = (a) => a[(Math.random() * a.length) | 0];
@@ -855,7 +855,19 @@ export class ShmupBattle {
   _updWalls(dt) {
     const { u, W, H } = this, shown = new Map();
     for (const side of ['red', 'blue']) for (const w of this.walls.filter((w) => w.side === side && w.st === 'up').sort((a, b) => b.usd - a.usd).slice(0, 2)) shown.set(w.id, w);
-    for (const V of this.WV.values()) if (V.st === 'up' && !shown.has(V.id)) { V.st = 'gone'; V.t0 = this.t; }
+    for (const V of this.WV.values()) if (V.st === 'up' && !shown.has(V.id) && !V.patrol) { V.st = 'gone'; V.t0 = this.t; }
+    // 巡航母舰：开局 6 秒还没有卖墙母舰，或者连续 50 秒画面上没有母舰（卖墙 / Boss / 上一艘巡航的离开后起算），随机派一艘出来游走 15 秒后飞走；真卖墙或 Boss 一出现就让位
+    const realRed = [...shown.values()].some((w) => w.side === 'red') || this.E.some((e) => e.kind === 'boss'), pat = [...this.WV.values()].find((V) => V.patrol && V.st === 'up');
+    if (realRed) this.redSeen = this.t;
+    if (pat && (realRed || this.t - pat.t0 > 15)) { pat.st = 'gone'; pat.t0 = this.t; this.redSeen = this.t; } // 从它离开起重新计 50 秒
+    else if (!pat && !realRed && this.k3 && this.t - (this.redSeen ?? -44) > 50) {
+      const busy = new Set([...this.WV.values()].filter((V) => V.k3 && V.a > 0).map((V) => V.k3)), ready = SHIPS3.filter((t) => this._k3ready(t) && !busy.has(t));
+      if (ready.length) {
+        const k3 = ready[(Math.random() * ready.length) | 0], tier = 1 + ((Math.random() * 3) | 0), id = 'patrol-' + (this.patrolN = (this.patrolN || 0) + 1);
+        this.WV.set(id, { id, side: 'red', st: 'up', patrol: true, a: 0, t0: this.t, hit: 0, x: W / 2, lane: Math.random() < 0.5 ? -1 : 1, dk: 1, y: -200 * u, k3, def: this.k3.data.units[k3], tier, sc: [0.85, 1, 1.25][tier - 1], dmg: 0, usd: 0, px: null, pty: H * (0.16 + Math.random() * 0.16) });
+        this.redSeen = this.t;
+      }
+    }
     for (const w of shown.values()) {
       let V = this.WV.get(w.id);
       if (!V) {
@@ -876,14 +888,15 @@ export class ShmupBattle {
       }
       if (V.st === 'up') {
         V.a = Math.min(1, V.a + dt * 0.8);
-        const py = V.px ? this._yOf(V.px) : 0;
+        const py = V.px ? this._yOf(V.px) : (V.pty || 0); // 巡航母舰没有价位，随机挑一个高度
         if (V.side === 'red') V.ty = clamp(py, V.h * 0.32 + 40 * u, Math.max(this.player.y - V.h / 2 - 70 * u, H * 0.3)); // 卖墙的高度在下面统一排（前后错开）；船太大时上沿可以伸出画面
         else V.y += (clamp(py, this.player.y + 90 * u, H - 14 * u) - V.y) * Math.min(1, dt * 1.5);
         if (V.side === 'red' && V.dmg > 0.15 && Math.random() < V.dmg * dt * 8) { // 被吃掉的比例越大，冒烟越多（母舰从伤损位置冒）
           const [sx, sy] = V.k3 ? this._k3pt(V, V.def.zones[(Math.random() * Math.min(V.def.zones.length, 1 + Math.floor(V.dmg * 5))) | 0]) : [V.x + rand(-0.3, 0.3) * V.w, V.y + rand(-0.35, 0.35) * V.h];
           this._part(sx, sy, 0, rand(20, 50) * u, rand(0.8, 1.6), rand(16, 30) * u, this.tx.smoke, 1, true);
         }
-      } else if (V.st === 'pulled' || V.st === 'gone') { V.a = Math.max(0, V.a - dt * 0.9); if (V.side === 'red') V.y -= 160 * u * dt; }
+      } else if (V.patrol) { const k = this.t - V.t0; V.y -= (60 + 260 * k) * u * dt; V.a = Math.max(0, V.a - dt * 0.35); if (V.y + V.h / 2 < -10) V.a = 0; } // 巡航结束：加速往上飞出画面
+      else if (V.st === 'pulled' || V.st === 'gone') { V.a = Math.max(0, V.a - dt * 0.9); if (V.side === 'red') V.y -= 160 * u * dt; }
       else if (V.st === 'eaten') V.a = Math.max(0, V.a - dt * (V.side === 'red' ? 0.75 : 3));
       if (V.st !== 'up' && V.a <= 0) this.WV.delete(V.id);
     }
@@ -1016,7 +1029,7 @@ export class ShmupBattle {
       const y = V.side === 'red' ? V.y + V.h / 2 + 28 * this.u : V.y - 22 * this.u, x = V.side === 'red' ? V.x + (V.dk < 0.95 ? V.lane * this.W * 0.2 : 0) : this.W * 0.18; // 后面那艘的标签往它偏的一侧挪，不和前面那艘的叠在一起
       const tw = d.offsetWidth || 0, cx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), cy = clamp(y, 48 * this.u + (d.offsetHeight || 0), this.H - 8); // 母舰比屏幕宽、来回移动，标签夹在画面内
       d.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -100%)`;
-      d.textContent = `${tr(V.side === 'red' ? 'airAsk' : 'airBid')} ${fmtM(V.usd)} @ ${fmtPx(V.px)}`;
+      d.textContent = V.patrol ? tr('airPatrol') : `${tr(V.side === 'red' ? 'airAsk' : 'airBid')} ${fmtM(V.usd)} @ ${fmtPx(V.px)}`;
     });
   }
 }
