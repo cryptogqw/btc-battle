@@ -63,7 +63,6 @@ a{color:inherit;text-decoration:none}
 .by-badge:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(251,146,60,.35);background:linear-gradient(135deg,rgba(251,146,60,.32),rgba(234,88,12,.2))}
 .by-by{font-size:11px;color:#fdba74;font-style:italic;opacity:.85}
 .by-name{font-weight:900;font-size:15px;letter-spacing:.06em;background:linear-gradient(90deg,#fed7aa,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent}
-.by-ico{font-size:15px;display:inline-block;animation:bob 3s ease-in-out infinite}
 .by-badge svg{width:12px;height:12px;fill:#fdba74;opacity:.85;margin-left:2px}
 .logo{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(239,68,68,.2));border:1px solid var(--line2);box-shadow:0 0 24px rgba(253,230,138,.12)}
 .logo svg{width:30px;height:30px;animation:logo 4s ease-in-out infinite}
@@ -217,10 +216,8 @@ canvas.depth{height:120px}
 /* ---------- 页脚作者 ---------- */
 .foot{padding:4px clamp(12px,3vw,28px) 28px}
 .author{display:flex;align-items:center;gap:14px;flex-wrap:wrap;animation-delay:.5s}
-.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:radial-gradient(circle at 35% 30%,#fdba74,#ea580c);box-shadow:0 0 0 2px rgba(251,146,60,.35),0 0 24px rgba(251,146,60,.35);animation:bob 3s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-3px) rotate(-6deg)}}
 .au-name{font-weight:900;font-size:17px}
-.au-name span{font-family:var(--disp);font-size:12px;letter-spacing:.08em;color:var(--orange);margin-left:6px}
 .au-sub{font-size:12px;color:var(--mut);margin-top:2px}
 .au-links{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .au-btn{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:11px;font-size:13px;font-weight:700;border:1px solid var(--line2);transition:transform .2s,box-shadow .2s,background .2s}
@@ -277,7 +274,7 @@ canvas.depth{height:120px}
   .controls{align-self:start;margin-top:5px}
   .controls .x-btn{display:none}
   .brand-wrap{flex-direction:column;align-items:flex-start;gap:7px}
-  .by-badge{padding:4px 10px;margin-left:50px}.by-name{font-size:13px}.by-ico{font-size:13px}
+  .by-badge{padding:4px 10px;margin-left:50px}.by-name{font-size:13px}
   .status{max-width:44px;padding:7px 10px}.status #statusText{display:none}
   .controls{gap:6px}select{max-width:78px}
   .coin-tabs button{flex-direction:column;align-items:center;gap:1px;padding:6px 8px}
