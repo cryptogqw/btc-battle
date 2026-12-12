@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>空战版 · 分享卡片生成</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Ma+Shan+Zheng&display=swap" />
+<style>
+  body{margin:0;padding:24px;background:#0b1020;color:#dfe6f5;font:14px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif}
+  h1{font-size:20px;margin:0 0 6px} p{margin:4px 0;color:#9fb0d0} code{background:#1a2340;padding:1px 5px;border-radius:4px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+  button,a.btn{background:#2b4bd8;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+  a.btn[aria-disabled=true]{opacity:.35;pointer-events:none}
+  label{color:#9fb0d0} input{background:#121a33;color:#fff;border:1px solid #2a3560;border-radius:6px;padding:6px 8px;font:inherit;width:12em}
+  #log{white-space:pre-wrap;background:#121a33;border-radius:8px;padding:10px 12px}
+  #card{width:100%;max-width:1200px;border:1px solid #2a3560;margin-top:12px;display:block}
+  #game{position:absolute;left:-10000px;top:0;width:640px;height:1000px;border:0} /* 游戏在屏幕外跑，只取画布 */
+</style>
+</head>
+<body>
+<h1>空战版 · 分享卡片（og.jpg，1200×630）</h1>
+<p>在微信、X 等转发链接时显示。打开本页（本地预览服务器下的 <code>/tools/og-card.html</code>），点「截图生成」（会自动等到画面里有母舰和敌机再截，最多 30 秒），满意就下载 <code>og.jpg</code> 覆盖仓库根目录的同名文件。不满意可以再点一次，换一帧。</p>
+<div class="row">
+  <label>署名 <input id="by" value="暴走恭亲王" /></label>
+  <button id="go" type="button">截图生成</button>
+  <a class="btn" id="dl" download="og.jpg" aria-disabled="true">下载 og.jpg</a>
+</div>
+<div id="log">游戏加载中…</div>
+<canvas id="card" width="1200" height="630"></canvas>
+<iframe id="game" src="../?mode=air&q=0" title="game"></iframe>
+<script type="module">
+const W = 1200, H = 630, SPLIT = 560; // 左边文字区，右边游戏画面
+const $ = (id) => document.getElementById(id), log = (s) => { $('log').textContent = s; };
+const game = () => { try { return $('game').contentWindow.__battle; } catch (e) { return null; } };
+
+// 游戏在屏幕外不会自己画：这里每帧手动推进一次
+let lastT = 0;
+function pump(now) {
+  requestAnimationFrame(pump); const b = game(); if (!b || !b.ready) return;
+  const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now; b.update(dt);
+}
+requestAnimationFrame(pump);
+const wait = setInterval(() => { const b = game(); if (b && b.ready && b.k2) { clearInterval(wait); log('游戏已就绪（高清旗舰已加载）。可以点「截图生成」；画面里最好有母舰，没有的话等几秒巡航母舰会出来。'); } }, 300);
+
+function grab() {
+  const b = game(); if (!b || !b.ready) throw new Error('游戏还没就绪');
+  b.render(); // 同一帧里立即复制 WebGL 画布
+  const c = document.createElement('canvas'); c.width = b.glc.width; c.height = b.glc.height; c.getContext('2d').drawImage(b.glc, 0, 0); return c;
+}
+function grad(g, x0, x1, stops) { const gr = g.createLinearGradient(x0, 0, x1, 0); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; }
+
+async function make() {
+  await document.fonts.load('900 80px Orbitron'); await document.fonts.load('60px "Ma Shan Zheng"');
+  const b = game(), shot = grab(), g = $('card').getContext('2d');
+  g.fillStyle = '#070b18'; g.fillRect(0, 0, W, H);
+  // 右侧：游戏画面按高度铺满、水平居中裁切
+  const rw = W - SPLIT + 80, s = Math.max(rw / shot.width, H / shot.height), sw = rw / s, sh = H / s;
+  const py = b.player ? b.player.y * shot.height / b.H : shot.height * 0.75, sy = Math.max(0, Math.min(shot.height - sh, py - sh * 0.7)); // 旗舰落在卡片 70% 高度处（尾焰也要露出来），上方留给母舰
+  g.drawImage(shot, (shot.width - sw) / 2, sy, sw, sh, W - rw, 0, rw, H);
+  // 左侧：深色底 + 蓝 / 红辉光，渐隐到画面
+  g.fillStyle = grad(g, 0, SPLIT + 80, [[0, '#070b18'], [0.78, 'rgba(7,11,24,0.96)'], [1, 'rgba(7,11,24,0)']]); g.fillRect(0, 0, SPLIT + 80, H);
+  for (const [x, y, c] of [[80, 120, 'rgba(59,130,246,0.30)'], [420, 560, 'rgba(239,68,68,0.26)']]) { const r = g.createRadialGradient(x, y, 0, x, y, 300); r.addColorStop(0, c); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, SPLIT + 80, H); }
+  // 文字
+  const L = 64; g.textBaseline = 'alphabetic';
+  g.font = '900 76px Orbitron'; g.letterSpacing = '6px';
+  g.fillStyle = grad(g, L, L + 470, [[0, '#93c5fd'], [0.5, '#f8fafc'], [1, '#fca5a5']]);
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 18; g.fillText('CRYPTO', L, 200); g.fillText('WAR', L, 286); g.shadowBlur = 0;
+  g.font = '64px "Ma Shan Zheng"'; g.letterSpacing = '22px'; g.fillStyle = '#fde68a'; g.fillText('多空战场', L, 378);
+  g.letterSpacing = '0px'; g.font = '700 26px "PingFang SC", system-ui, sans-serif'; g.fillStyle = '#e2e8f0';
+  g.fillText('900+ 币种实时多空对决', L, 446);
+  g.font = '600 22px "PingFang SC", system-ui, sans-serif'; g.fillStyle = '#94a3b8';
+  g.fillText('蓝军（多）vs 红军（空）· 竖版空战', L, 484);
+  g.font = '500 19px system-ui, sans-serif'; g.fillText('Live crypto bulls vs bears · BTC · ETH · SOL · DOGE', L, 520);
+  const by = $('by').value.trim();
+  if (by) { g.font = '700 22px "PingFang SC", system-ui, sans-serif'; const t = 'by ' + by, tw = g.measureText(t).width; g.fillStyle = 'rgba(251,146,60,0.16)'; g.strokeStyle = 'rgba(251,146,60,0.55)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(L, 552, tw + 32, 40, 20); g.fill(); g.stroke(); g.fillStyle = '#fed7aa'; g.fillText(t, L + 16, 579); }
+  const blob = await new Promise((ok) => $('card').toBlob(ok, 'image/jpeg', 0.9));
+  $('dl').href = URL.createObjectURL(blob); $('dl').removeAttribute('aria-disabled'); window.__og = blob;
+  log(`完成：1200×630，${(blob.size / 1024).toFixed(0)} KB（游戏画布 ${shot.width}×${shot.height}）`);
+}
+// 等一帧好画面：取景范围里有母舰、至少 4 架敌机（最多等 30 秒，等不到就直接截当前帧）
+async function goodFrame() {
+  const b = game(); if (!b || !b.ready) throw new Error('游戏还没就绪');
+  const shH = H / Math.max((W - SPLIT + 80) / b.glc.width, H / b.glc.height) * b.H / b.glc.height;
+  const ok = () => { const top = b.player.y - shH * 0.7, ms = [...b.WV.values()].some((V) => V.side === 'red' && V.st === 'up' && V.a > 0.9 && V.h && V.y + V.h * 0.35 > top && V.y - V.h * 0.2 < b.player.y); return ms && b.E.filter((e) => e.y > top && e.y < b.player.y).length >= 4; };
+  for (let i = 0; i < 300 && !ok(); i++) { if (i % 10 === 0) log(`等一帧有母舰和敌机的画面…（${(i / 10) | 0} 秒）`); await new Promise((r) => setTimeout(r, 100)); }
+}
+$('go').onclick = () => goodFrame().then(make).catch((e) => log('出错：' + e.message));
+</script>
+</body>
+</html>

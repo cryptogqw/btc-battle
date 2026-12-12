@@ -437,7 +437,7 @@ export async function loadLo(base = 'assets/air/lo/') {
   if (LO) return LO;
   const j = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); });
   const [meta, k1, k2] = await Promise.all([j(base + 'lo.json'), j('assets/air/kit.json'), j('assets/air/k2/kit.json')]);
-  const atlas = new Image(); atlas.src = base + meta.atlas; await atlas.decode();
+  const atlas = new Image(); atlas.src = base + meta.atlas + (meta.rev ? '?v=' + meta.rev : ''); // rev = 图集内容哈希：重新生成后不会拿到缓存里的旧图 await atlas.decode();
   const made = {};
   const get = (key) => {
     if (made[key]) return made[key]; const it = meta.items[key]; if (!it) return null;

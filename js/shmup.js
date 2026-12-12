@@ -5,13 +5,14 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=38fffb5d';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=38fffb5d';
-import { skyState } from './daynight.js?v=38fffb5d';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=38fffb5d';
-import { loadGround4, Ground4 } from './ground4.js?v=38fffb5d';
-import { Terrain } from './terrain.js?v=38fffb5d';
-const PIXI_URL = './vendor/pixi.js?v=38fffb5d';
+import { t as tr } from './i18n.js?v=29f80a12';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=29f80a12';
+import { skyState } from './daynight.js?v=29f80a12';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=29f80a12';
+import { loadGround4, Ground4 } from './ground4.js?v=29f80a12';
+import { Terrain } from './terrain.js?v=29f80a12';
+const QL = [{ res: 2, k: 1, cap: 900, cloud: 1 }, { res: 1.5, k: 0.7, cap: 600, cloud: 0.75 }, { res: 1.25, k: 0.5, cap: 400, cloud: 0.5 }, { res: 1, k: 0.35, cap: 260, cloud: 0.35 }]; // 画质四档：渲染分辨率上限、粒子生成比例、粒子上限、云量
+const PIXI_URL = './vendor/pixi.js?v=29f80a12';
 
 // ---------- 小工具 ----------
 const pick2 = (a) => a[(Math.random() * a.length) | 0];
@@ -175,7 +176,11 @@ export class ShmupBattle {
     const glc = document.createElement('canvas'); glc.className = 'battle-gl'; glc.setAttribute('aria-hidden', 'true');
     this.cv.after(glc); this.cv.style.display = 'none'; this.glc = glc;
     const r0 = glc.getBoundingClientRect();
-    this.res = Math.min(window.devicePixelRatio || 1, 2);
+    // 画质档位（0 最高）：手机掉帧时自动降分辨率、减粒子和云；?q=0..3 可强制指定
+    const qq = new URLSearchParams(location.search).get('q'); let q0 = 0;
+    try { q0 = Math.max(0, (+localStorage.getItem('cw-air-q') || 0) - 1); } catch (e) { /* 无本地存储 */ } // 上次的档位先试高一档
+    if (qq != null && QL[+qq]) { q0 = +qq; this.qLock = true; }
+    this.q = q0; this.res = Math.min(window.devicePixelRatio || 1, QL[q0].res);
     this.R = await P.autoDetectRenderer({ preference: 'webgl', canvas: glc, width: Math.max(1, r0.width), height: Math.max(1, r0.height), resolution: this.res, antialias: true, background: '#0a2f52', autoDensity: false, powerPreference: 'high-performance', hello: false });
     this.P = P;
     const T = (c) => P.Texture.from(c, true);
@@ -645,7 +650,7 @@ export class ShmupBattle {
 
   // ---------- 粒子 ----------
   _part(x, y, vx, vy, life, size, tex, grow = 0.6, smoke = false, vr = 0) {
-    if (this.FX.length + this.SM.length > 900) return;
+    const Q = QL[this.q || 0]; if (this.FX.length + this.SM.length > Q.cap || (Q.k < 1 && Math.random() > Q.k)) return; // 低画质档：少生成粒子
     if (tex === this.tx.smoke && this.tx.smokeK) tex = this.tx.smokeK[(Math.random() * 3) | 0]; // 手绘烟团 3 款随机
     (smoke ? this.SM : this.FX).push({ x, y, vx, vy, life, max: life, size, tex, grow, rot: rand(0, TAU), vr });
   }
@@ -677,8 +682,22 @@ export class ShmupBattle {
   _frame(now) {
     if (!this.ready) return;
     const dt = Math.min(0.05, ((now - (this._last || now)) / 1000) || 0); this._last = now;
-    if (document.hidden || !this.onScreen || !this.W) return;
-    this.update(dt); this.render();
+    if (document.hidden || !this.onScreen || !this.W) { this._qw = null; return; }
+    this.update(dt); this.render(); this._qTick(now);
+  }
+  _qTick(now) { // 每 2.5 秒量一次帧率：连续两次 < 45 帧降一档；降档后帧率没起色 = 系统限帧（如 iPhone 省电模式锁 30 帧），退回并停止调节
+    if (this.qLock) return; const w = this._qw;
+    if (!w || now - w.last > 250) { this._qw = { t0: now, last: now, n: 0 }; return; } // 切后台 / 卡顿一下：重新计
+    w.last = now; w.n++; if (now - w.t0 < 2500) return;
+    const fps = w.n * 1000 / (now - w.t0); this._qw = { t0: now, last: now, n: 0 }; this.fpsNow = fps;
+    if (this._qProbe) { const pr = this._qProbe; this._qProbe = null; if (fps < pr.fps * 1.12 + 1) { this._setQ(pr.q); this.qLock = true; return; } }
+    if (fps >= 45) { this._qBad = 0; return; }
+    if ((this._qBad = (this._qBad || 0) + 1) >= 2 && this.q < QL.length - 1) { this._qBad = 0; this._qProbe = { fps, q: this.q }; this._setQ(this.q + 1); }
+  }
+  _setQ(q) {
+    this.q = q; this.res = Math.min(window.devicePixelRatio || 1, QL[q].res); this.R.resize(this.W, this.H, this.res);
+    try { localStorage.setItem('cw-air-q', String(q)); } catch (e) { /* 无本地存储 */ }
+    try { performance.mark('air-q' + q); } catch (e) { /* 计时标记 */ }
   }
   update(dt) {
     const { W, H, u, th } = this, p = this.player; this.t += dt; this.rt = this.t;
@@ -702,7 +721,7 @@ export class ShmupBattle {
       const want = Math.atan2(p.y - y, p.x - g.x); g.a += Math.atan2(Math.sin(want - g.a), Math.cos(want - g.a)) * Math.min(1, dt * 2.5);
       if ((g.cd -= dt) <= 0) { g.cd = rand(2.6, 5) / (0.35 + act.red); if (y > H * 0.04 && y < p.y - 90 * u) { const m = 14 * u; this._aim(g.x + Math.cos(g.a) * m, y + Math.sin(g.a) * m, (g.kind === 'sam' ? 150 : 200) * u, g.kind === 'aa' ? 2 : 1, 0.12, g.kind === 'sam'); this._s({ aa: 'G01', sam: 'G02', tank: 'G03', naval: 'G04' }[g.kind], g.x, { vol: 0.8 }); } }
     }
-    if ((this.cloudCd = (this.cloudCd ?? 1) - dt) <= 0) { this.cloudCd = rand(2.5, 6) / (0.5 + this.wxv.storm + this.wxv.fog); const hi = Math.random() < 0.3; this.clouds.push({ x: rand(-0.1, 1.1) * W, y: -120 * u, sc: rand(0.8, 1.8) * u * 1.4, i: (Math.random() * 3) | 0, hi, v: hi ? 1.9 : 1.4 }); }
+    if ((this.cloudCd = (this.cloudCd ?? 1) - dt) <= 0) { this.cloudCd = rand(2.5, 6) / (0.5 + this.wxv.storm + this.wxv.fog) / QL[this.q || 0].cloud; const hi = Math.random() < 0.3; this.clouds.push({ x: rand(-0.1, 1.1) * W, y: -120 * u, sc: rand(0.8, 1.8) * u * 1.4, i: (Math.random() * 3) | 0, hi, v: hi ? 1.9 : 1.4 }); }
     for (const c of this.clouds) c.y += spd * c.v * dt; this.clouds = this.clouds.filter((c) => c.y < H + 200 * c.sc);
 
     // 旗舰：高度 = 价格在近 5 分钟区间的位置；水平方向缓慢游走 + 闪避子弹 + 对准最近的大敌

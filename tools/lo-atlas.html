@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>空战版 · 低清图集生成</title>
+<style>
+  body{margin:0;padding:24px;background:#0b1020;color:#dfe6f5;font:14px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif}
+  h1{font-size:20px;margin:0 0 6px} p{margin:4px 0;color:#9fb0d0} code{background:#1a2340;padding:1px 5px;border-radius:4px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+  button,a.btn{background:#2b4bd8;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+  a.btn[aria-disabled=true]{opacity:.35;pointer-events:none}
+  #log{white-space:pre-wrap;background:#121a33;border-radius:8px;padding:10px 12px;min-height:40px}
+  #view{max-width:100%;background:repeating-conic-gradient(#1b2342 0 25%,#141b33 0 50%) 0 0/16px 16px;border:1px solid #2a3560;margin-top:12px;image-rendering:auto}
+</style>
+</head>
+<body>
+<h1>空战版 · 首屏低清图集生成</h1>
+<p>改了旗舰（KIT/02 的 P1 四个姿态、P2 僚机）或 KIT/01 敌机部件的图之后，打开本页（本地预览服务器下的 <code>/tools/lo-atlas.html</code>），点「生成」，再把下载的 <code>lo.webp</code> 和 <code>lo.json</code> 放进 <code>assets/air/lo/</code> 覆盖旧文件，提交即可。</p>
+<p>规则：旗舰 / 僚机缩到 36%；KIT/01 的机身 F、机翼 W、尾翼 T、座舱 C、发动机 E1、炮塔 TU、地面炮位 GE 缩到 30%；Boss / 地面大部件只留 12% 占位。<code>rev</code> 是图集内容的哈希，游戏按它刷新缓存。</p>
+<div class="row">
+  <button id="go" type="button">生成</button>
+  <a class="btn" id="dlW" download="lo.webp" aria-disabled="true">下载 lo.webp</a>
+  <a class="btn" id="dlJ" download="lo.json" aria-disabled="true">下载 lo.json</a>
+</div>
+<div id="log">等待生成…</div>
+<canvas id="view"></canvas>
+<script type="module">
+const ROOT = '../assets/air/', OUT_W = 1024, GAP = 2, QUALITY = 0.82;
+const HERO = ['P1', 'P1-L', 'P1-R', 'P1-D', 'P2'], S_HERO = 0.36, S_PART = 0.3, S_BIG = 0.12;
+const PART_RE = /^(F|W|T|C|E1|TU|GE)[-\d]/; // 拼敌机常用的小部件；其余（H 机身大件、GT/S/B/CO/DC 地面与 Boss 部件）用 12% 占位
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; };
+const json = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); });
+const img = (u) => { const i = new Image(); i.src = u; return i.decode().then(() => i); };
+
+async function build() {
+  document.getElementById('log').textContent = '读取素材清单…';
+  const [k1, k2, old] = await Promise.all([json(ROOT + 'kit.json'), json(ROOT + 'k2/kit.json'), json(ROOT + 'lo/lo.json').catch(() => null)]);
+  const list = [];
+  for (const id of HERO) { const p = k2.parts[id]; if (!p) throw new Error('KIT/02 缺少 ' + id); list.push({ key: 'k2/' + id, src: ROOT + 'k2/' + p.file, s: S_HERO, hero: true }); }
+  for (const [id, p] of Object.entries(k1.parts)) list.push({ key: 'a/' + id, src: ROOT + p.file, s: PART_RE.test(id) ? S_PART : S_BIG });
+  log(`共 ${list.length} 张，下载原图…`);
+  await Promise.all(list.map(async (it) => { it.im = await img(it.src); it.W = it.im.naturalWidth; it.H = it.im.naturalHeight; it.w = Math.max(1, Math.round(it.W * it.s)); it.h = Math.max(1, Math.round(it.H * it.s)); }));
+  // 货架式装箱：旗舰在最前，其余按高度从大到小
+  const order = list.filter((it) => it.hero).concat(list.filter((it) => !it.hero).sort((a, b) => b.h - a.h || b.w - a.w));
+  let x = 0, y = 0, rowH = 0;
+  for (const it of order) { if (x + it.w > OUT_W) { x = 0; y += rowH + GAP; rowH = 0; } it.x = x; it.y = y; x += it.w + GAP; rowH = Math.max(rowH, it.h); }
+  const H = y + rowH, c = document.getElementById('view'); c.width = OUT_W; c.height = H;
+  const g = c.getContext('2d'); g.clearRect(0, 0, OUT_W, H); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  for (const it of order) {
+    let src = it.im, sw = it.W, sh = it.H; // 大幅缩小时分两步，边缘更干净
+    if (it.s < 0.5) { const m = document.createElement('canvas'); m.width = Math.round(sw / 2); m.height = Math.round(sh / 2); const mg = m.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(src, 0, 0, m.width, m.height); src = m; sw = m.width; sh = m.height; }
+    g.drawImage(src, 0, 0, sw, sh, it.x, it.y, it.w, it.h);
+  }
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', QUALITY));
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-1', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 8);
+  const items = {}; for (const it of list) items[it.key] = [it.x, it.y, it.w, it.h, it.W, it.H];
+  const meta = { version: 1, note: '首屏低清图集：旗舰 4 姿态 + 僚机（36%）、KIT/01 敌机部件（30%），Boss / 地面大部件只留 12% 占位；每项 = [x, y, w, h, 原图宽, 原图高]。高清图到了会原地替换。由 tools/lo-atlas.html 生成', atlas: 'lo.webp', rev: hash, size: [OUT_W, H], items };
+  const text = JSON.stringify(meta, null, 1) + '\n';
+  const W = document.getElementById('dlW'), J = document.getElementById('dlJ');
+  W.href = URL.createObjectURL(blob); J.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  W.removeAttribute('aria-disabled'); J.removeAttribute('aria-disabled');
+  window.__lo = { blob, text, meta }; // 方便脚本取结果
+  if (old) {
+    const a = new Set(Object.keys(old.items)), b = new Set(Object.keys(items));
+    const add = [...b].filter((k) => !a.has(k)), del = [...a].filter((k) => !b.has(k));
+    log(`与现有图集对比：新增 ${add.length}${add.length ? '（' + add.join('、') + '）' : ''}，移除 ${del.length}${del.length ? '（' + del.join('、') + '）' : ''}；现有 rev = ${old.rev || '无'}`);
+  }
+  log(`完成：${OUT_W}×${H}，${(blob.size / 1024).toFixed(0)} KB，rev = ${hash}`);
+}
+document.getElementById('go').onclick = () => build().catch((e) => log('出错：' + e.message));
+</script>
+</body>
+</html>
