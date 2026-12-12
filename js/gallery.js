@@ -1,6 +1,6 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2 } from './airkit.js?v=9f056b2b';
-import { Terrain, SEGS } from './terrain.js?v=9f056b2b';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=cbb3f808';
+import { Terrain, SEGS } from './terrain.js?v=cbb3f808';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);
@@ -64,3 +64,21 @@ loadKit2().then((K) => {
   const t0 = performance.now();
   (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor((now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
 }, (e) => { $('k2').textContent = 'KIT/02 加载失败：' + e.message; });
+
+// KIT/03：母舰四档战损（标出炮位 / 机库 / 伤损区）、舰载机、侧风分层、弹体、光束、命中和爆炸序列
+loadKit3().then(async (K) => {
+  const box = $('k3'), anim = [], D = K.data;
+  await Promise.all(['iron', 'ivory', 'scythe', 'whale'].map((t) => K.ship(t)));
+  const card = (label, w, h, draw, dark) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c); const d = document.createElement('div'); d.className = 'cell' + (dark ? ' dark' : ''); d.appendChild(c); const s = document.createElement('small'); s.textContent = label; d.appendChild(s); box.appendChild(d); return c; };
+  const dot = (x, px, py, col) => { x.fillStyle = col; x.beginPath(); x.arc(px, py, 3, 0, 7); x.fill(); };
+  for (const t of ['iron', 'ivory', 'scythe', 'whale']) { const U = D.units[t]; U.frames.forEach((f, i) => { const im = K.img[f], w = 260, h = Math.round(w * im.naturalHeight / im.naturalWidth); card(U.name + ' · ' + U.damage.stages[i], w, h, (x) => { x.drawImage(im, 0, 0, w, h); if (i === 0) { for (const g of U.guns) dot(x, g[0] * w, g[1] * h, '#ff3040'); for (const g of U.hangars) dot(x, g[0] * w, g[1] * h, '#f6c945'); for (const g of U.zones) dot(x, g[0] * w, g[1] * h, '#ffffff'); } }); }); }
+  for (const t of ['iron', 'ivory', 'scythe', 'whale']) for (const e of D.units[t].escorts) card(D.units[e].name, 90, 94, (x) => x.drawImage(K.img[e], 0, 0, 90, 94));
+  for (const id of ['sidewind', 'sidewind-left', 'sidewind-core', 'sidewind-right']) card(id === 'sidewind' ? '侧风' : id.replace('sidewind-', '侧风 · '), 130, 107, (x) => x.drawImage(K.img[id], 0, 0, 130, 107));
+  card('弹体 ×13', 520, 60, (x) => ['needle', 'boomerang', 'missile', 'shell', 'pellets', 'cube', 'star', 'diamond', 'sickle', 'halo', 'torpedo', 'mine', 'fork'].forEach((id, i) => x.drawImage(K.img[id], i * 40, 10, 40, id === 'missile' ? 40 : 40)), true);
+  card('光束 beam / heatbeam', 80, 200, (x) => { x.globalCompositeOperation = 'lighter'; x.drawImage(K.img.beam, 0, 0, 40, 200); x.drawImage(K.img.heatbeam, 40, 0, 40, 200); }, true);
+  for (const id of ['impact', 'ionhit', 'voidhit', 'blast']) { const s = D.sprites[id], c = card(id + ' 序列 ' + s.frames + ' 帧 @' + s.fps + 'fps', 140, 140, () => {}, true); anim.push({ c, F: K.frames[id], fps: s.fps }); }
+  card('碎片 ×8', 320, 40, (x) => K.frames.debris.forEach((f, i) => x.drawImage(f, i * 40, 0, 40, 40)), true);
+  card('smoke / muzzle / launch', 210, 70, (x) => { x.drawImage(K.img.smoke, 0, 0, 70, 70); x.globalCompositeOperation = 'lighter'; x.drawImage(K.img.muzzle, 70, 0, 70, 70); x.drawImage(K.img.launch, 140, 0, 70, 70); }, true);
+  const t0 = performance.now();
+  (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor((now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
+}, (e) => { $('k3').textContent = 'KIT/03 加载失败：' + e.message; });

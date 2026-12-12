@@ -305,6 +305,23 @@ export async function loadKit2(base = 'assets/air/k2/') {
   return KIT2;
 }
 
+// KIT/03（assets/air/k3/combat.json）：卖方四艘母舰（各 4 档战损）+ 舰载机、买方「侧风」截击机、专属弹体和命中特效。
+// 母舰贴图较大，ship(type) 按需加载；其余（弹体、特效、舰载机、侧风）一次加载。序列图切成单帧画布；每个机体用首帧算 128px 宽的透明度掩码做命中判定（夜镰的镂空也算准）。
+let KIT3 = null;
+export async function loadKit3(base = 'assets/air/k3/') {
+  if (KIT3) return KIT3;
+  const data = await (await fetch(base + 'combat.json', { cache: 'no-cache' })).json(), img = {}, frames = {}, masks = {}, pend = {};
+  const ld = (k) => img[k] ? Promise.resolve() : new Promise((ok, bad) => { const im = new Image(); im.onload = () => { img[k] = im; ok(); }; im.onerror = () => bad(new Error('KIT/03 ' + data.sprites[k].file)); im.src = base + data.sprites[k].file; });
+  const mask = (k, im) => { const w = 128, h = Math.max(12, Math.round(128 * im.naturalHeight / im.naturalWidth)), c = mk(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h); const D = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = D[i * 4 + 3]; masks[k] = { w, h, a }; };
+  const isShip = (k) => /^(iron|ivory|scythe|whale)-\d$/.test(k);
+  await Promise.all(Object.keys(data.sprites).filter((k) => !isShip(k)).map(ld));
+  for (const [k, s] of Object.entries(data.sprites)) if (s.frames && img[k]) { const n = s.frames, fw = img[k].naturalWidth / n, fh = img[k].naturalHeight; frames[k] = Array.from({ length: n }, (_, i) => { const c = mk(fw, fh); c.getContext('2d').drawImage(img[k], i * fw, 0, fw, fh, 0, 0, fw, fh); return c; }); }
+  for (const [k, u] of Object.entries(data.units)) if (img[u.frames[0]]) mask(k, img[u.frames[0]]);
+  KIT3 = { data, img, frames, masks,
+    ship(type) { return pend[type] || (pend[type] = Promise.all(data.units[type].frames.map(ld)).then(() => { mask(type, img[data.units[type].frames[0]]); return type; })); } };
+  return KIT3;
+}
+
 // 换色：部件上的红色涂装 → 8 套涂装色之一（金属、青白座舱、琥珀核心保留本色）
 export const KPAL = [
   { id: 'k0', name: '原色红' }, { id: 'k1', name: '橙', h: 26, s: 0.95 }, { id: 'k2', name: '琥珀', h: 44, s: 0.95 }, { id: 'k3', name: '品红', h: 322, s: 0.8 },
