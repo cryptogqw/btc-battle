@@ -1,6 +1,6 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=cbb3f808';
-import { Terrain, SEGS } from './terrain.js?v=cbb3f808';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=12e6e57b';
+import { Terrain, SEGS } from './terrain.js?v=12e6e57b';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);
@@ -52,7 +52,6 @@ loadKit2().then((K) => {
   const fit = (id, mw, mh, marks) => { const [w, h] = P(id).size, k = Math.min(mw / w, mh / h, 1); card(id + ' ' + P(id).name, Math.round(w * k), Math.round(h * k), (x) => { if (P(id).blend === 'add') x.globalCompositeOperation = 'lighter'; x.drawImage(img(id), 0, 0, w * k, h * k); x.globalCompositeOperation = 'source-over'; if (marks) for (const key of marks) for (const pt of [].concat(P(id).anchors[key] && typeof P(id).anchors[key][0] === 'number' ? [P(id).anchors[key]] : P(id).anchors[key] || [])) { x.fillStyle = '#ff3040'; x.beginPath(); x.arc(pt[0] * k, pt[1] * k, 3, 0, 7); x.fill(); } }, P(id).blend === 'add'); };
   for (const id of ['P1', 'P1-L', 'P1-R', 'P1-D']) fit(id, 220, 200, ['guns', 'pylons', 'exhaust']);
   fit('P2', 110, 110, ['guns', 'exhaust']);
-  for (const id of ['E5', 'E5-D']) fit(id, 140, 260, ['turrets', 'engines']);
   card('B1 护盾带 ×3 拼接', 600, 76, (x) => { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) x.drawImage(img('B1'), i * 200, 6, 200, 25); x.drawImage(img('B2'), -10, 0, 40, 40); x.drawImage(img('B2'), 570, 0, 40, 40); }, true);
   card('W4 激光 ×2 拼接', 64, 256, (x) => { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 2; i++) x.drawImage(img('W4'), 0, i * 128, 32, 128); x.drawImage(img('W4-S'), 0, 200, 64, 64); }, true);
   card('弹药 W1 W2 W3 W6 ×4 X5 ×2', 360, 120, (x) => { const L = [['W1', 10, 0.6], ['W2', 40, 0.8], ['W3', 100, 0.6], ['W6', 150, 1], ['W6-D', 200, 1], ['W6-L', 250, 0.7], ['W6-LD', 310, 0.7]]; for (const [id, px, k] of L) { const [w, h] = P(id).size; x.globalCompositeOperation = P(id).blend === 'add' ? 'lighter' : 'source-over'; x.drawImage(img(id), px, 60 - h * k / 2, w * k, h * k); } }, true);
