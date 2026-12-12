@@ -3,7 +3,7 @@
 // 段落一段接一段随机排（长 3～7 块，同一种不连着来），段落之间颜色渐变过渡；建筑群由建筑模块（厂房、储罐、烟囱、机库、跑道、雷达、
 // 码头、吊车、集装箱、楼房……）按各自的规则拼出来，地面炮台 / 坦克 / 导弹车作为可击毁的地面敌人返回给战场。
 // 现在全部是程序绘制；手绘素材到位后换成地表平铺纹理 + 建筑模块贴图（规范见素材规范文档）。
-import { makeRng, getKit, kitCanvas } from './airkit.js?v=19c78970';
+import { makeRng, getKit, kitCanvas } from './airkit.js?v=c5b9d1f4';
 // 手绘地表：段落 → 平铺纹理（雪原暂无，用程序色）；海陆交界的沙滩用 GT8
 const TILE = { sea: 'GT1-1', islands: 'GT1-1', coast: 'GT1-1', plain: 'GT1-1', airbase: 'GT1-1', desert: 'GT3-1', oil: 'GT3-1', factory: 'GT7-1', port: 'GT1-1', city: 'GT7-1' };
 const K4 = 0.25; // 地面素材按 4 倍画（4px = 1 单位）

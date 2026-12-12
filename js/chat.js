@@ -1,6 +1,6 @@
 // 匿名喊单评论区 + 弹幕：Supabase REST（读/写）+ Realtime WebSocket（postgres_changes INSERT），不依赖 SDK
 // 只使用公开的 publishable key；表开启 RLS，匿名只能读和发，数据库端限流（同 IP 3 秒 1 条 / 每分钟 10 条）
-import { t as T, onLang, lang as _lang } from './i18n.js?v=19c78970';
+import { t as T, onLang, lang as _lang } from './i18n.js?v=c5b9d1f4';
 
 const SB_URL = 'https://gtdvykkdvpzsnhlqlgun.supabase.co';
 const SB_KEY = 'sb_publishable_i5XDXdgwAMTA0PHFCWTeew_qDAv9-pU';
@@ -71,7 +71,7 @@ class Danmaku {
     while (this.queue.length && this.live < g.cap) {
       if (this.lanes.length !== g.n) this.lanes = Array.from({ length: g.n }, (_, i) => this.lanes[i] || 0);
       // 选最早空出来的车道（从上往下优先）
-      let lane = -1; for (let i = 0; i < g.n; i++) if (this.lanes[i] <= now) { lane = i; break; }
+      let lane = -1; if (document.body.classList.contains('air')) { const free = []; for (let i = 0; i < g.n; i++) if (this.lanes[i] <= now) free.push(i); if (free.length) lane = free[(Math.random() * free.length) | 0]; } else for (let i = 0; i < g.n; i++) if (this.lanes[i] <= now) { lane = i; break; } // 空战版：随机挑空闲行，弹幕散开，不全挤在顶上挡住母舰
       if (lane < 0) return;
       const it = this.queue.shift();
       this.fly(it, lane, g, now);

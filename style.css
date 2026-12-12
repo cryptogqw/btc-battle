@@ -488,3 +488,25 @@ body.air .battle-card .rep-tog{left:96px}
   body.air .battle-card .mode-tog{left:144px}
   .ah-axis i{font-size:10px}
 }
+/* 空战版 HUD 只占顶上一行：左右两面旗 + 中间四个图标按钮（声音 / 战报 / 陆战版 / 弹幕，鼠标悬停有说明），图例几秒后淡出，把画面让给卖墙母舰 */
+body.air .battle-card{container-type:inline-size}
+body.air .hud-l,body.air .hud-r{top:8px;font-size:12px;gap:6px}
+body.air .hud-l{left:8px;padding:4px 8px 4px 4px}body.air .hud-r{right:8px;padding:4px 4px 4px 8px}
+body.air .hud-l .flag,body.air .hud-r .flag{width:24px;height:24px}
+body.air .battle-card .dm-tog{top:9px;bottom:auto;right:auto;width:30px;height:30px;padding:0;overflow:hidden;font-size:0;text-decoration:none;border-radius:9px;display:grid;place-items:center} /* 只显示图标（data-ic），文字留给悬停说明 */
+body.air .battle-card .dm-tog::before{content:attr(data-ic);font-size:15px;line-height:1}
+body.air .battle-card .snd-tog.off::before{content:'🔇'}
+body.air .battle-card .snd-tog{left:calc(50% - 66px)}
+body.air .battle-card .rep-tog{left:calc(50% - 32px)}
+body.air .battle-card .mode-tog{left:calc(50% + 2px)}
+body.air .battle-card [data-dm-tog]{left:calc(50% + 36px)}
+body.air .battle-card .dm-tog.off{opacity:.45}
+body.air .legend{top:46px;animation:lgfade .8s ease 8s forwards}
+@keyframes lgfade{to{opacity:0;visibility:hidden}}
+@container (max-width:430px){
+  body.air .hud-l>span:not(.flag),body.air .hud-r>span:not(.flag){display:none}
+  body.air .hud-l,body.air .hud-r{padding:3px}
+  body.air .legend{font-size:9.5px}
+}
+body.air .battle-card .cam-tog{display:none} /* 空战版没有镜头切换 */
+body.air .battle-card .dm{font-size:13px;opacity:.85}
