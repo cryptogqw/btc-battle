@@ -1,7 +1,7 @@
 // 组件组合图鉴（gallery.html）：用同一套生成器随机拼一批飞机、Boss 和几段地形，直观看组合出来的变化
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=03fe9e77';
-import { loadGround4 } from './ground4.js?v=03fe9e77';
-import { Terrain, SEGS } from './terrain.js?v=03fe9e77';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, setKit, kitCanvas, kitPart, loadKit2, loadKit3 } from './airkit.js?v=7fd7e564';
+import { loadGround4 } from './ground4.js?v=7fd7e564';
+import { Terrain, SEGS } from './terrain.js?v=7fd7e564';
 const $ = (id) => document.getElementById(id);
 function show(art, scale, withTurrets) {
   const c = document.createElement('canvas'); c.width = Math.ceil(art.w * scale); c.height = Math.ceil(art.h * scale);
@@ -83,7 +83,7 @@ loadKit3().then(async (K) => {
   (function tick(now) { for (const A of anim) { const x = A.c.getContext('2d'), f = Math.floor(Math.max(0, now - t0) / 1000 * A.fps) % (A.F.length + 6); x.clearRect(0, 0, A.c.width, A.c.height); if (f < A.F.length) x.drawImage(A.F[f], 0, 0, A.c.width, A.c.height); } requestAnimationFrame(tick); })(t0);
 }, (e) => { $('k3').textContent = 'KIT/03 加载失败：' + e.message; });
 
-loadGround4().then((K) => { // KIT/04 地表
+loadGround4().then(async (K) => { await K.all; // KIT/04 地表（图鉴等全部素材到齐再画）
   const box = $('k4'), D = K.data, anim = [];
   const card = (label, w, h, draw, dark) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; draw(x, c); const d = document.createElement('div'); d.className = 'cell' + (dark ? ' dark' : ''); d.append(c); const l = document.createElement('small'); l.textContent = label; d.append(l); box.append(d); return c; };
   D.sectors.forEach((s, i) => card((i + 1) + ' · ' + s.name + '（' + s.id + '）', 120, 470, (x) => { x.drawImage(K.img[s.map], 0, 0, 120, 360); x.drawImage(K.img[s.mask], 0, 365, 120, 105); }));

@@ -3,18 +3,21 @@
 // 海陆遮罩决定地面敌人放哪（海上舰炮、陆上高炮 / 导弹车 / 坦克）、残骸落水还是触地；每段有一处 ₿ 雕像和一处旧战场舰骸（地图布景），
 // 实际击毁的母舰（Boss、被吃掉的卖墙）在坠落处留下重残骸，按航线坐标记在本机（最多 64 处），绕一圈回来还能看到。
 // 世界坐标与 terrain.js 一致：d = 飞行距离（屏幕像素，往上递增），屏幕 y = H - (d - scroll)。
-import { hash32, makeRng } from './airkit.js?v=03fe9e77';
+import { hash32, makeRng } from './airkit.js?v=7fd7e564';
 
 const TYPE = { dunes: 'desert', works: 'oil', airfield: 'airbase', grass: 'plain', forest: 'plain', reef: 'islands', ocean: 'sea', coast: 'coast', harbor: 'port', city: 'city', ice: 'snow' }; // → 配乐主题、Boss 选舰用的地貌类型
 const SMOKY = { works: 4, harbor: 2, city: 3 }; // 有烟囱冒烟的地貌（每段几处）
 let G4 = null;
-export async function loadGround4(base = 'assets/air/k4/') {
+export async function loadGround4(base = 'assets/air/k4/') { // 分两批：海陆遮罩 + 开头两段地图到了就能开画，其余地图和布景边飞边下（G4.all = 全部到齐）
   if (G4) return G4;
   const data = await (await fetch(base + 'terrain.json', { cache: 'no-cache' })).json(), img = {}, masks = {}, frames = {};
-  await Promise.all(Object.entries(data.sprites).map(([k, s]) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { img[k] = im; ok(); }; im.onerror = () => bad(new Error('KIT/04 ' + s.file)); im.src = base + s.file; })));
+  const load = (k) => new Promise((ok, bad) => { const s = data.sprites[k], im = new Image(); im.onload = () => { img[k] = im; if (s.frames) frame(k, s); ok(); }; im.onerror = () => bad(new Error('KIT/04 ' + s.file)); im.src = base + s.file; });
+  const frame = (k, s) => { const im = img[k], fw = im.naturalWidth / s.frames; frames[k] = Array.from({ length: s.frames }, (_, i) => { const c = document.createElement('canvas'); c.width = fw; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, i * fw, 0, fw, im.naturalHeight, 0, 0, fw, im.naturalHeight); return c; }); }
+  const first = new Set(data.sectors.map((s) => s.mask).concat(data.sectors.slice(0, 2).map((s) => s.map)));
+  await Promise.all([...first].map(load));
   for (const sec of data.sectors) { const im = img[sec.mask], c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = D[i * 4] > 127 ? 1 : 0; masks[sec.id] = { w: c.width, h: c.height, a }; }
-  for (const [k, s] of Object.entries(data.sprites)) if (s.frames) { const im = img[k], fw = im.naturalWidth / s.frames; frames[k] = Array.from({ length: s.frames }, (_, i) => { const c = document.createElement('canvas'); c.width = fw; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, i * fw, 0, fw, im.naturalHeight, 0, 0, fw, im.naturalHeight); return c; }); }
-  G4 = { data, img, masks, frames };
+  const all = Promise.all(Object.keys(data.sprites).filter((k) => !first.has(k)).map((k) => load(k).catch((e) => console.warn('KIT/04 素材缺失', e))));
+  G4 = { data, img, masks, frames, all };
   return G4;
 }
 

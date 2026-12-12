@@ -280,13 +280,14 @@ export function turretTex(type, palId, size = 16) {
 let KIT = null;
 export const getKit = () => KIT;
 export async function loadKit(base = 'assets/air/') {
-  if (KIT) return KIT;
+  if (KIT && !KIT.lo) return KIT;
   const meta = await (await fetch(base + 'kit.json', { cache: 'no-cache' })).json(), img = {};
   await Promise.all(Object.entries(meta.parts).map(([id, p]) => new Promise((ok, bad) => { const im = new Image(); im.onload = () => { img[id] = im; ok(); }; im.onerror = bad; im.src = base + p.file; })));
+  paintCache.clear(); bottomCache.clear(); // 先前可能用低清部件涂过色 / 量过尺寸
   KIT = { parts: meta.parts, img, ids: (pre) => Object.keys(meta.parts).filter((k) => new RegExp('^' + pre + '[-\\d]').test(k)) }; // 'T' 不含 TU、'C' 不含 CO
   return KIT;
 }
-export function setKit(k) { KIT = k; } // 图鉴页切换「手绘 / 程序占位」
+export function setKit(k) { KIT = k; paintCache.clear(); bottomCache.clear(); } // 图鉴页切换「手绘 / 程序占位」
 
 // KIT/02（assets/air/k2/）：旗舰、僚机、卖墙战舰、护盾带、弹药、爆炸序列帧、云。单独一张清单，编号不和 KIT/01 混（两边都有 W 开头）
 // 序列帧（X1 / X2 / X3）在这里切成单帧画布：整条图有 6144px 宽，超过部分手机 GPU 的贴图上限
@@ -428,3 +429,23 @@ function kitBoss(seed) {
     parts: [Hid, ...segs.map((g) => g.Sid), 'CO01', `炮塔×${turrets.length}`, KPAL.find((p) => p.id === pal).name],
   };
 }
+
+// 首屏低清图集（assets/air/lo/：lo.webp + lo.json，约 120 KB，一次请求）：旗舰 4 个姿态 + 僚机、KIT/01 敌机部件。
+// 按原图尺寸放大成画布（锚点、缩放全按原图算，和高清图通用），用到哪张才放大哪张；高清图到了由调用方换掉
+let LO = null;
+export async function loadLo(base = 'assets/air/lo/') {
+  if (LO) return LO;
+  const j = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); });
+  const [meta, k1, k2] = await Promise.all([j(base + 'lo.json'), j('assets/air/kit.json'), j('assets/air/k2/kit.json')]);
+  const atlas = new Image(); atlas.src = base + meta.atlas; await atlas.decode();
+  const made = {};
+  const get = (key) => {
+    if (made[key]) return made[key]; const it = meta.items[key]; if (!it) return null;
+    const [x, y, w, h, W, H] = it, c = mk(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(atlas, x, y, w, h, 0, 0, W, H);
+    c.naturalWidth = W; c.naturalHeight = H; return (made[key] = c); // 部件代码按 naturalWidth 取尺寸
+  };
+  const img = {}; for (const id of Object.keys(k1.parts)) Object.defineProperty(img, id, { get: () => get('a/' + id), enumerable: true });
+  LO = { get, k2parts: k2.parts, kit: { lo: true, parts: k1.parts, img, ids: (pre) => Object.keys(k1.parts).filter((k) => new RegExp('^' + pre + '[-\\d]').test(k)) } };
+  return LO;
+}
+export function useLoKit(k) { if (!KIT) setKit(k); return KIT === k; } // 高清部件还没到才用低清的

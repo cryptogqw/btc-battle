@@ -2,7 +2,7 @@
 // - 配乐按 marker 切段、随机排段，按强度开关音轨，速度随活跃度变化，蓝 / 红主旋律随多空切换，地貌 / 昼夜换主题，Boss 有专属主题
 // - 插曲（Stinger）在下一小节线插入；价格每跳一下按当前和弦弹一个音
 // - 音效：同类随机变体、不连续重复、随机音高、按画面 x 放声像、限流；持续音（引擎、护盾、战舰、环境底噪）按战场状态实时调音量
-import { AudioController } from './music.js?v=03fe9e77';
+import { AudioController } from './music.js?v=7fd7e564';
 
 const BASE = 'assets/audio/';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
