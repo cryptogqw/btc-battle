@@ -11,7 +11,7 @@ BTC、ETH 及 Binance / OKX / Coinbase 上 900+ 币种的实时价格 + 多空�
 
 > 仅供娱乐参考，不构成投资建议。
 
-作者：大橙子 (Big Orange) · X [@0xVeryBigOrange](https://x.com/0xVeryBigOrange)
+作者：暴走恭亲王
 
 > 本仓库 fork 自 [0xVeryBigOrange/btc-battle](https://github.com/0xVeryBigOrange/btc-battle)，部署地址：https://cryptogqw.github.io/btc-battle/ 。同步上游：`git fetch upstream && git merge upstream/main`。
 

@@ -44,11 +44,11 @@ export function fmtShort(v) {
 const D = {
   zh: {
     title: (p) => `${p ? p + ' · ' : ''}Crypto War · 多空战场 | 加密货币实时多空对决`,
-    metaDesc: 'Crypto War · 多空战场：BTC / ETH 实时价格、挂单与吃单对决，蓝军（多）vs 红军（空）动画战场。by 大橙子 @0xVeryBigOrange',
+    metaDesc: 'Crypto War · 多空战场：BTC / ETH 实时价格、挂单与吃单对决，蓝军（多）vs 红军（空）动画战场。by 暴走恭亲王',
     introSub: '多 空 战 场', introGo: '⚔️ 点击进入战场 🔊', introHint: '实时行情驱动 · 战鼓随多空节奏变化',
     introGather: '集结部队中…', introConn: (l) => `连接战场情报 · ${l}…`, introScout: '侦察敌情中…', introReady: '部队就位',
     introStart: '⚔️ 战斗开始！', introClick: '战鼓已备好 · 点击开战',
-    home: 'Crypto War 首页', wmCn: '多空战场', byTitle: '关注作者 大橙子 @0xVeryBigOrange', byName: '大橙子',
+    home: 'Crypto War 首页', wmCn: '多空战场', byTitle: '关注作者 暴走恭亲王', byName: '暴走恭亲王',
     connecting: '连接中…', source: '数据源', auto: '自动', music: '♪ 配乐',
     audioTitle: '战争配乐 / 音效', audioAria: '战争配乐与音效', apTitle: '⚔️ 战争配乐 <small>随实时战况变化</small>',
     apMusic: '🎵 音乐', apSfx: '💥 音效', apVol: '🔊 音量',
@@ -114,11 +114,11 @@ const D = {
   },
   en: {
     title: (p) => `${p ? p + ' · ' : ''}Crypto War · Bulls vs Bears | Live crypto battle`,
-    metaDesc: 'Crypto War: live BTC / ETH price, order book and taker flow as an animated battle — Blue Army (bulls) vs Red Army (bears). by 大橙子 (Big Orange) @0xVeryBigOrange',
+    metaDesc: 'Crypto War: live BTC / ETH price, order book and taker flow as an animated battle — Blue Army (bulls) vs Red Army (bears). by 暴走恭亲王',
     introSub: 'BULLS · VS · BEARS', introGo: '⚔️ Enter the battlefield 🔊', introHint: 'Driven by live market data · the drums follow the bulls and bears',
     introGather: 'Mustering the troops…', introConn: (l) => `Connecting to ${l}…`, introScout: 'Scouting the enemy…', introReady: 'Troops in position',
     introStart: '⚔️ Battle begins!', introClick: 'War drums ready · click to fight',
-    home: 'Crypto War home', wmCn: 'Bulls vs Bears', byTitle: 'Follow the creator 大橙子 (Big Orange) @0xVeryBigOrange', byName: '大橙子 · Big Orange',
+    home: 'Crypto War home', wmCn: 'Bulls vs Bears', byTitle: 'Follow the creator 暴走恭亲王', byName: '暴走恭亲王',
     connecting: 'Connecting…', source: 'Data source', auto: 'Auto', music: '♪ Music',
     audioTitle: 'War music / SFX', audioAria: 'War music and sound effects', apTitle: '⚔️ War music <small>follows the live battle</small>',
     apMusic: '🎵 Music', apSfx: '💥 SFX', apVol: '🔊 Volume',

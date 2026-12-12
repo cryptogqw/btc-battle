@@ -5,13 +5,13 @@
 // 接口与 Battle / GLBattle 相同（见 README 第五节），app.js 按模式二选一。
 // 敌机、Boss 由 airkit.js 用部件随机拼装（每架都可能不同），地面由 terrain.js 按块无限生成（海洋 / 海岸 / 陆地 / 工厂 / 机场 / 港口 / 城市……）。
 // 现阶段全部是程序绘制的占位图；旗舰、僚机、卖墙战舰仍在本文件的 ART 里，手绘素材到位后替换。
-import { t as tr } from './i18n.js?v=4f771dae';
-import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=4f771dae';
-import { skyState } from './daynight.js?v=4f771dae';
-import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=4f771dae';
-import { loadGround4, Ground4 } from './ground4.js?v=4f771dae';
-import { Terrain } from './terrain.js?v=4f771dae';
-const PIXI_URL = './vendor/pixi.js?v=4f771dae';
+import { t as tr } from './i18n.js?v=20b9a9c4';
+import { clamp, lerp, rand, TAU, makeGlow, makeSmoke } from './battle.js?v=20b9a9c4';
+import { skyState } from './daynight.js?v=20b9a9c4';
+import { buildAircraft, buildBoss, turretTex, hash32, loadKit, getKit, kitCanvas, loadKit2, loadKit3, loadLo, useLoKit } from './airkit.js?v=20b9a9c4';
+import { loadGround4, Ground4 } from './ground4.js?v=20b9a9c4';
+import { Terrain } from './terrain.js?v=20b9a9c4';
+const PIXI_URL = './vendor/pixi.js?v=20b9a9c4';
 
 // ---------- 小工具 ----------
 const pick2 = (a) => a[(Math.random() * a.length) | 0];
